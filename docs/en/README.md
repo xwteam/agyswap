@@ -348,3 +348,9 @@ This project is not affiliated with Google / Antigravity. Users assume all risks
 <div align="center">
   <sub>Single-file Python program, standard library only | Account switcher for agy (Antigravity CLI)</sub>
 </div>
+
+---
+
+## 🔗 Friendly Links
+
+- [**LINUX DO**](https://linux.do/) — a new kind of ideal community: sincere, friendly, united, and professional. Come and talk about Linux, open-source projects, and development.

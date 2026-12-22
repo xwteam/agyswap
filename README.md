@@ -344,3 +344,9 @@ python3 -m pytest -q tests   # 在临时目录里用假 agy 跑，不碰真实�
 <div align="center">
   <sub>单文件 Python 程序，只用标准库 | 为 agy（Antigravity CLI）切换账号</sub>
 </div>
+
+---
+
+## 🔗 友情链接
+
+- [**LINUX DO**](https://linux.do/) — 新的理想型社区，真诚、友善、团结、专业，欢迎一起交流 Linux、开源项目与开发技术。
