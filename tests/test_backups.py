@@ -1891,6 +1891,37 @@ class BackupRmErrorsTest(BackupCase):
         with self.unreadable_backup_stat(bad):
             self.check_partial_removal(bad, first, last, "读不到", extra_message="没法核实")
 
+    def test_cleanup_keeps_a_backup_unreadable_during_preview_even_if_stat_recovers(self):
+        bad, other = self.backup("a"), self.backup("b")
+        data, entries = self.data_snapshot()
+        live = self.live_snapshot()
+        failed_once = False
+
+        def first_stat():
+            nonlocal failed_once
+            first = not failed_once
+            failed_once = True
+            return first
+
+        # 只让预览取样失败；动手时文件信息已能正常读到。
+        with self.unreadable_backup_stat(bad, when=first_stat):
+            rc, out, err = self.call("backups", "rm", "-y", "--all")
+        self.assertTrue(failed_once)
+        self.assertEqual(rc, 1, err)
+        preview, = [line for line in rows(out) if line.endswith(bad.name)]
+        self.assertIn("读不出", preview)
+        failure, = [line for line in err.splitlines() if bad.name in line]
+        self.assertIn("读不到", failure)
+        self.assertIn("没法核实", failure)
+        self.assertNotIn("变了", err)
+        self.assertIn(other.name, after_removal(err, 1))
+        del data[other.name]
+        entries.remove(other.name)
+        self.assertEqual(self.data_snapshot(), (data, entries))
+        self.assertEqual(self.live_snapshot(), live)
+        self.assertEqual(self.agy_log(), [])
+        self.assert_no_tokens(out, err)
+
 
 class BackupTargetsTest(BackupCase):
     def assert_unchanged(self, before):
@@ -2073,6 +2104,105 @@ class BackupOutputTest(BackupCase):
         self.assertFalse(path.exists())
         self.assert_no_tokens(out, err, tokens=(access, id_token))
         self.assertEqual(self.agy_log(), [])
+
+    def test_bad_pool_record_diagnostics_do_not_echo_the_account_email(self):
+        access = "opaque-own-token-value-123"
+        emails = {"token": f"{access}@x.com", **LONG_EMAILS}
+        live = self.live_fixture()
+        for kind, email in emails.items():
+            files = login(email, access=access)
+            bad_fields = {"files-not-object": {"files": [LEGACY]},
+                          "files-invalid-content": {"files": {LEGACY: 42}},
+                          "other-files-not-object": {"other_files": ["旧文件"]}}
+            for bad_field, overrides in bad_fields.items():
+                self.pool_fixture({"email": email, "files": files, **overrides})
+                pool_before = self.file_bytes(self.pool_path)
+                # 清理仍能继续；每种回答都从同一份留底开始。
+                for action in ("list", "restore", "rm-no", "rm-yes", "rm-force"):
+                    with self.subTest(email_kind=kind, bad_field=bad_field, action=action):
+                        path = self.backup("chosen.json", files=files)
+                        before = path.read_bytes()
+                        args, stdin = {
+                            "list": ((), ""),
+                            "restore": (("restore", "1"), "y\n"),
+                            "rm-no": (("rm", path.name), "n\n"),
+                            "rm-yes": (("rm", path.name), "y\n"),
+                            "rm-force": (("rm", "-y", path.name), ""),
+                        }[action]
+                        rc, out, err = self.call_in("backups", *args, stdin=stdin)
+                        self.assert_no_tokens(out, err, tokens=(access,))
+                        self.assertNotIn(email, out + err)
+                        row, = rows(out)
+                        self.assertTrue(row.endswith(path.name))
+                        self.assertIn("账号池读不出，没法比", row)
+                        if kind != "token":
+                            self.assertIn(LONG_EMAIL_LABEL, row)
+                            # 只查完整邮箱会漏掉被诊断长度上限截断的原文。
+                            self.assertNotIn(email[:32], out + err)
+                        if action == "restore":
+                            self.assertNotEqual(rc, 0)
+                            self.assertRegex(err, r"(?m)^(?:agyswap：)?账号池读不出")
+                            self.assertIn("没收回", err)
+                            self.assertNotIn("收回这一份？", out + err)
+                        else:
+                            self.assertRegex(out, r"(?m)^账号池读不出")
+                            if action == "rm-no":
+                                self.assertNotEqual(rc, 0)
+                                self.assertIn("没删", err)
+                            else:
+                                self.assertEqual(rc, 0, err)
+                        if action in ("rm-no", "rm-yes"):
+                            self.assertIn(prompt(1), out)
+                        if action in ("rm-yes", "rm-force"):
+                            self.assertFalse(path.exists())
+                        else:
+                            self.assertEqual(path.read_bytes(), before)
+                        self.assertEqual(self.file_bytes(self.pool_path), pool_before)
+                        self.assertEqual(self.live_snapshot(), live)
+                        self.assertEqual(self.agy_log(), [])
+
+    def restore_with_import_notice(self, path, *notices):
+        real_import = S._import_login
+
+        def import_with_notice(sample):
+            # 模拟验证入池自己打印的通知，不走 fake agy 的诊断通道。
+            for notice in notices:
+                print(notice)
+            return real_import(sample)
+
+        with mock.patch.object(S, "_import_login", side_effect=import_with_notice):
+            return self.call("backups", "restore", path.name)
+
+    def test_restore_hides_unrecognizable_own_token_in_import_notice(self):
+        access = "opaque-own-token-value-123"
+        path = self.backup("chosen.json", files=login(access=access))
+        rc, out, err = self.restore_with_import_notice(path, f"验证入池通知：凭证 {access} 已处理")
+        self.assert_no_tokens(out, err, tokens=(access,))
+        self.assertEqual(rc, 0, err)
+        notice, = [line for line in out.splitlines() if line.startswith("验证入池通知：凭证 ")]
+        self.assertTrue(notice.endswith("已处理"))
+        self.assertIn(f"从留底 {path.name} 收回", out)
+        self.assertEqual(self.emails(), [A])
+
+    def test_restore_replaces_other_overlong_emails_in_import_notices(self):
+        for kind, email in LONG_EMAILS.items():
+            with self.subTest(email_kind=kind):
+                self.pool_fixture()
+                path = self.backup("chosen.json", files=login(A))
+                rc, out, err = self.restore_with_import_notice(path, f"切换通知：目标邮箱 {email} 已撤回")
+                self.assertEqual(rc, 0, err)
+                self.assertIn(f"切换通知：目标邮箱 {LONG_EMAIL_LABEL} 已撤回", out.splitlines())
+                self.assertNotIn(email, out + err)
+                self.assertEqual(self.emails(), [A])
+
+    def test_restore_keeps_normal_emails_in_import_notices_even_next_to_chinese(self):
+        path = self.backup("chosen.json", files=login(A))
+        notices = (f"切换通知：目标邮箱 {B} 已撤回", f"切到{B}的切换已撤回")
+        rc, out, err = self.restore_with_import_notice(path, *notices)
+        self.assertEqual(rc, 0, err)
+        for notice in notices:
+            self.assertIn(notice, out.splitlines())
+        self.assertEqual(self.emails(), [A])
 
     def test_restore_own_token_in_email_is_hidden_in_command_generated_failure(self):
         access = "opaque-email-access-token"

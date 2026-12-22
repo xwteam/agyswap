@@ -4585,7 +4585,9 @@ def _restorable(b: _Bak, label: str) -> str:
     return email
 
 
-_EMAIL_RUN = re.compile(r"[^\s@\u2e80-\u9fff\uff00-\uffef]+@[A-Za-z0-9.\-]+")
+# 一段话里像邮箱的片段。前面是空白（或开头）的，@ 前面可以有中日韩文字（宽字符的邮箱）；
+# 紧挨着中文正文的，@ 前面只认非中日韩文字，免得把正文吞进去。@ 后面到空白或中日韩文字为止。
+_EMAIL_RUN = re.compile(r"(?:(?<!\S)[^\s@]+|[^\s@\u2e80-\u9fff\uff00-\uffef]+)@[^\s@\u2e80-\u9fff\uff00-\uffef]+")
 
 
 def _long_emails_out(text: str) -> str:
