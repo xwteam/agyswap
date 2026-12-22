@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
   <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-blue?style=flat-square" alt="依赖：仅标准库">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
-  <img src="https://img.shields.io/badge/version-v0.5.2-success?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-v0.5.3-success?style=flat-square" alt="Version">
 </p>
 
 <p>
@@ -50,6 +50,7 @@
 
 | 日期 | 更新内容 |
 |------|----------|
+| 2026-12-22 | v0.5.3 - `agyswap backups` 的两处边角修正：收回时转来的提示不再用正则去找超长邮箱（刻意构造的超长内容会把命令拖慢，其间还占着账号池的锁）；清理时先重读留底，再决定报错里怎么显示它的文件名。 |
 | 2026-12-22 | v0.5.2 - **新增 `agyswap backups`：看、收回、清理留底。** 留底是删号、重新登录、换号时按需另存下来的登录（数据目录里的 `replaced-*`）。不带参数时只读地列出每一份：什么时候留的、哪个号、为什么留、和账号池里现存的那份是什么关系；`backups restore` 把留底里的登录放进临时目录验证，能用才收回账号池；`backups rm` 按编号、文件名、`--older 天数` 或 `--all` 清理，默认先列出来确认。 |
 | 2026-12-21 | v0.5.1 - **后台自动换号会等界面里这一轮跑完再换**：新设置项 `turn_wait`（默认 600 秒，`0` = 不等）。**开着的交互界面也跟着换号**：新增 `systemd/agy-server.service`、`serverfollow.py`、`shell/agy.bash` 三个零件。修复：systemd 起的 agy 认不出新版登录文件，仓库里的 `agyswap-auto.service` 和 `agy-server.service` 现在都带 `SSH_CONNECTION`。 |
 | 2026-12-20 | v0.5.0 - **切号是一次事务，只有一个提交点**：动登录文件前先写切换记录，提交之前出任何事都尝试撤回；撤回只动这次切换自己放进去的东西。新增 `agyswap recover`、HOME 与数据目录互相绑定、连着被拒的候选先冷却、两种轮替留底（覆盖或切走前另存的一份，每个号各留最近一份）。账号池格式升到 5，旧格式首次写回前先完整备份。 |

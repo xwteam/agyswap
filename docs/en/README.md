@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
   <img src="https://img.shields.io/badge/deps-stdlib_only-blue?style=flat-square" alt="Dependencies: standard library only">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
-  <img src="https://img.shields.io/badge/version-v0.5.2-success?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-v0.5.3-success?style=flat-square" alt="Version">
 </p>
 
 <p>
@@ -52,6 +52,7 @@
 
 | Date | Changes |
 |------|---------|
+| 2026-12-22 | v0.5.3 - Two edge-case fixes for `agyswap backups`: when restoring, the command no longer uses a regular expression to look for overlong email addresses in forwarded notices (deliberately crafted, extremely long content could slow it down while it held the account pool lock); when cleaning up, it re-reads the safekeeping copy before deciding how to show its filename in error messages. |
 | 2026-12-22 | v0.5.2 - **Added `agyswap backups`: view, restore, and clean up safekeeping copies.** Safekeeping copies are logins saved aside as needed when removing accounts, signing in again, or switching accounts (the `replaced-*` entries in the data directory). Without arguments, it lists each one read-only: when it was saved, which account it belongs to, why it was kept, and how it relates to the current entry in the account pool; `backups restore` puts the login from a safekeeping copy into a temp directory for verification and restores it to the account pool only if it works; `backups rm` cleans them up by index, filename, `--older <days>`, or `--all`, listing them for confirmation first by default. |
 | 2026-12-21 | v0.5.1 - **Background auto-switch waits for the running turn in the UI to finish before switching**: new setting `turn_wait` (default 600 seconds, `0` = do not wait). **Open interactive sessions also follow account switches**: added three components—`systemd/agy-server.service`, `serverfollow.py`, and `shell/agy.bash`. Fix: agy started by systemd did not recognize new-format login files; `agyswap-auto.service` and `agy-server.service` in the repository now both set `SSH_CONNECTION`. |
 | 2026-12-20 | v0.5.0 - **Switching accounts is a transaction with a single commit point**: writes a switch journal before touching login files, and tries to roll back if anything happens before commit; rollback touches only what this switch itself put in place. Added `agyswap recover`, mutual binding between HOME and the data directory, cooldown for consecutively rejected candidates, and two rotating safekeeping copies (copies saved aside before overwriting or switching away, keeping only the latest copy per account). Account pool format bumped to 5, with a full backup taken before an older format is written back for the first time. |

@@ -4,8 +4,10 @@
 """
 
 import base64
+import contextlib
 import datetime as dt
 import errno
+import io
 import json
 import os
 from pathlib import Path
@@ -1922,6 +1924,36 @@ class BackupRmErrorsTest(BackupCase):
         self.assertEqual(self.agy_log(), [])
         self.assert_no_tokens(out, err)
 
+    def test_cleanup_hides_own_filename_token_after_preview_stat_recovers(self):
+        access = "opaque-own-token-value-123"
+        path = self.backup(f"{access}.json", files=login(access=access))
+        before = path.read_bytes()
+        for mode, args, stdin in (("all", ("-y", "--all"), ""), ("filename", (path.name,), "y\n")):
+            with self.subTest(mode=mode):
+                samples = 0
+
+                def first_stat():
+                    nonlocal samples
+                    samples += 1
+                    return samples == 1
+
+                with self.unreadable_backup_stat(path, when=first_stat):
+                    rc, out, err = self.call_in("backups", "rm", *args, stdin=stdin)
+                self.assertGreaterEqual(samples, 2)
+                self.assertEqual(rc, 1, err)
+                preview, = rows(out)
+                self.assertIn("读不出", preview)
+                if stdin:
+                    self.assertIn(prompt(1), out)
+                # 预览时还不知道令牌；重读后，标准错误里的文件名才必须遮盖它。
+                failure, = [line for line in err.splitlines() if "没法核实" in line]
+                self.assertIn("读不到", failure)
+                self.assertIn("replaced-", failure)
+                self.assertIn(".json", failure)
+                self.assert_no_tokens(err, tokens=(access,))
+                self.assertEqual(path.read_bytes(), before)
+                self.assertEqual(self.agy_log(), [])
+
 
 class BackupTargetsTest(BackupCase):
     def assert_unchanged(self, before):
@@ -2161,13 +2193,15 @@ class BackupOutputTest(BackupCase):
                         self.assertEqual(self.live_snapshot(), live)
                         self.assertEqual(self.agy_log(), [])
 
-    def restore_with_import_notice(self, path, *notices):
+    def restore_with_import_notice(self, path, *notices, error=None):
         real_import = S._import_login
 
         def import_with_notice(sample):
             # 模拟验证入池自己打印的通知，不走 fake agy 的诊断通道。
             for notice in notices:
                 print(notice)
+            if error is not None:
+                raise error
             return real_import(sample)
 
         with mock.patch.object(S, "_import_login", side_effect=import_with_notice):
@@ -2184,25 +2218,117 @@ class BackupOutputTest(BackupCase):
         self.assertIn(f"从留底 {path.name} 收回", out)
         self.assertEqual(self.emails(), [A])
 
-    def test_restore_replaces_other_overlong_emails_in_import_notices(self):
+    def test_restore_only_replaces_the_restored_overlong_email_in_import_notices(self):
         for kind, email in LONG_EMAILS.items():
             with self.subTest(email_kind=kind):
+                other = LONG_EMAILS["width" if kind == "characters" else "characters"]
                 self.pool_fixture()
-                path = self.backup("chosen.json", files=login(A))
-                rc, out, err = self.restore_with_import_notice(path, f"切换通知：目标邮箱 {email} 已撤回")
+                path = self.backup("chosen.json", files=login(email))
+                rc, out, err = self.restore_with_import_notice(path, f"切换通知：从 {email} 切到 {other} 的切换已撤回")
                 self.assertEqual(rc, 0, err)
-                self.assertIn(f"切换通知：目标邮箱 {LONG_EMAIL_LABEL} 已撤回", out.splitlines())
+                self.assertIn(f"切换通知：从 {LONG_EMAIL_LABEL} 切到 {other} 的切换已撤回", out.splitlines())
                 self.assertNotIn(email, out + err)
-                self.assertEqual(self.emails(), [A])
+                self.assertEqual(self.emails(), [email])
 
     def test_restore_keeps_normal_emails_in_import_notices_even_next_to_chinese(self):
-        path = self.backup("chosen.json", files=login(A))
-        notices = (f"切换通知：目标邮箱 {B} 已撤回", f"切到{B}的切换已撤回")
+        email, other = "maya29.lee@x.com", "eyJdemo.part.tail@y.com"
+        path = self.backup("chosen.json", files=login(email))
+        notices = (f"切换通知：目标邮箱 {other} 已撤回", f"从{email}切到{other}的切换已撤回")
         rc, out, err = self.restore_with_import_notice(path, *notices)
         self.assertEqual(rc, 0, err)
         for notice in notices:
             self.assertIn(notice, out.splitlines())
+        self.assertEqual(self.emails(), [email])
+
+    def raw_restore_with_import_message(self, path, message, *, fail=False):
+        # 在子进程里注入验证入池的消息，超时就终止，不让长文本回归拖住整套测试。
+        script = """
+import sys
+from unittest import mock
+import agyswap as S
+
+message = sys.stdin.read()
+real_import = S._import_login
+
+def import_with_message(sample):
+    if sys.argv[2] == "error":
+        raise S.SwapError(message)
+    print(message)
+    return real_import(sample)
+
+with mock.patch.object(S, "_import_login", side_effect=import_with_message):
+    sys.exit(S.main(["backups", "restore", sys.argv[1]]))
+"""
+        return subprocess.run([sys.executable, "-B", "-c", script, path.name, "error" if fail else "notice"],
+                              cwd=Path(AGYSWAP).parent, env=self.env, input=message,
+                              capture_output=True, text=True, timeout=10)
+
+    def test_restore_import_notice_with_a_very_long_foreign_email_finishes_within_ten_seconds(self):
+        path = self.backup("chosen.json")
+        email = "a" * 40_000 + "@中文.测试"
+        notice = f"切换通知：目标邮箱 {email} 已撤回"
+        r = self.raw_restore_with_import_message(path, notice)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(notice in r.stdout.splitlines(), "转来的长通知不完整")
         self.assertEqual(self.emails(), [A])
+
+    def test_restore_import_error_with_a_very_long_foreign_email_finishes_within_ten_seconds(self):
+        path = self.backup("chosen.json")
+        email = "a" * 40_000 + "@中文.测试"
+        message = f"验证入池失败：目标邮箱 {email} 没收回"
+        r = self.raw_restore_with_import_message(path, message, fail=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertTrue(message in r.stderr, "转来的长报错不完整")
+
+    def test_restore_flushes_the_import_notice_once_on_return_error_or_interrupt(self):
+        notice = "切换通知：待处理的切换已撤回。"
+        path = self.backup("chosen.json")
+        for error, expected_rc in ((None, 0), (S.SwapError("模拟验证失败"), 1), (KeyboardInterrupt(), 130)):
+            with self.subTest(outcome=type(error).__name__ if error is not None else "return"):
+                self.pool_fixture()
+                rc, out, err = self.restore_with_import_notice(path, notice, error=error)
+                self.assertEqual(rc, expected_rc, err)
+                self.assertEqual(out.splitlines().count(notice), 1, out)
+                self.assertNotIn(notice, err)
+                if isinstance(error, S.SwapError):
+                    self.assertIn("模拟验证失败", err)
+
+    def test_restore_finishes_flushing_the_import_notice_even_on_sigint(self):
+        notice = "切换通知：待处理的切换已撤回。"
+        path = self.backup("chosen.json")
+        out, err = io.StringIO(), io.StringIO()
+        real_import, write = S._import_login, out.write
+        interrupted = False
+
+        def import_with_notice(sample):
+            print(notice)
+            return real_import(sample)
+
+        def write_and_interrupt(text):
+            nonlocal interrupted
+            if text.startswith("切换通知：") and not interrupted:
+                # 在真正写入通知前送出信号，不留给受测命令靠碰时机通过的机会。
+                interrupted = True
+                signal.raise_signal(signal.SIGINT)
+            return write(text)
+
+        handler = signal.signal(signal.SIGINT, signal.default_int_handler)
+        try:
+            with (contextlib.redirect_stdout(out), contextlib.redirect_stderr(err),
+                  mock.patch.object(out, "write", side_effect=write_and_interrupt),
+                  mock.patch.object(S, "_import_login", side_effect=import_with_notice)):
+                try:
+                    rc = S.main(["backups", "restore", path.name])
+                except KeyboardInterrupt:
+                    rc = 130
+        finally:
+            signal.signal(signal.SIGINT, handler)
+        self.assertTrue(interrupted)
+        self.assertEqual(rc, 130, err.getvalue())
+        actual = out.getvalue()
+        self.assertIn(notice + "\n", actual)
+        self.assertEqual(actual.count(notice), 1, actual)
+        self.assertNotIn(notice, err.getvalue())
 
     def test_restore_own_token_in_email_is_hidden_in_command_generated_failure(self):
         access = "opaque-email-access-token"

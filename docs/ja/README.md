@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
   <img src="https://img.shields.io/badge/%E4%BE%9D%E5%AD%98-%E6%A8%99%E6%BA%96%E3%83%A9%E3%82%A4%E3%83%96%E3%83%A9%E3%83%AA%E3%81%AE%E3%81%BF-blue?style=flat-square" alt="依存関係：標準ライブラリのみ">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
-  <img src="https://img.shields.io/badge/version-v0.5.2-success?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-v0.5.3-success?style=flat-square" alt="Version">
 </p>
 
 <p>
@@ -52,6 +52,7 @@
 
 | 日付 | 更新内容 |
 |------|----------|
+| 2026-12-22 | v0.5.3 - `agyswap backups` の細かな修正 2 件：回収時に転送される通知の中から長すぎるメールアドレスを正規表現で探す処理をやめました（意図的に作られた極端に長い内容でコマンドが遅くなり、その間アカウントプールのロックを保持していたため）。クリーンアップ時は、退避コピーを読み直してから、エラーメッセージでのファイル名の表示方法を決めます。 |
 | 2026-12-22 | v0.5.2 - **新しいコマンド `agyswap backups` を追加：退避コピーの確認・回収・クリーンアップ。** 退避コピーは、アカウント削除・再ログイン・アカウント切り替え時に必要に応じて別保存されたログイン（データディレクトリ内の `replaced-*`）です。引数なしでは各退避コピーを読み取り専用で一覧表示します（いつ残されたか、どのアカウントか、なぜ残されたか、アカウントプールに現存するレコードとの関係）。`backups restore` は退避コピー内のログインを一時ディレクトリに置いて検証し、利用可能な場合のみアカウントプールへ回収します。`backups rm` は番号、ファイル名、`--older 日数`、または `--all` でクリーンアップし、デフォルトではまず一覧表示して確認を求めます。 |
 | 2026-12-21 | v0.5.1 - **バックグラウンドでの自動アカウント切り替えは、画面内の実行中ターンが終わるのを待ってから切り替えるように変更**：新しい設定項目 `turn_wait`（デフォルト 600 秒、`0` = 待機しない）。**開いている対話画面も連動して切り替える**：`systemd/agy-server.service`、`serverfollow.py`、`shell/agy.bash` の 3 つの構成要素を追加。修正：systemd から起動した agy が新版ログインファイルを認識できない問題を修正し、リポジトリ内の `agyswap-auto.service` と `agy-server.service` の両方に `SSH_CONNECTION` を付与。 |
 | 2026-12-20 | v0.5.0 - **アカウント切り替えは 1 つのトランザクションであり、コミットポイントは 1 か所のみ**：ログインファイルを操作する前にまず切り替えジャーナルを書き込み、コミット前に何か問題が起きた場合はすべてロールバックを試みます。ロールバックでは今回の切り替え自身が配置したもののみを動かします。`agyswap recover`、HOME とデータディレクトリの相互バインド、連続して拒否された候補のクールダウン、2 種類のローテーション退避コピー（上書きする前または切り替えて離れる前に別保存するもので、各アカウントにつきそれぞれ直近の 1 つを保持）を追加。アカウントプール形式を 5 に更新し、旧形式の初回書き戻し前には必ず完全バックアップを作成。 |

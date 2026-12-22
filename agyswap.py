@@ -54,7 +54,7 @@ import threading
 import time
 import unicodedata
 
-VERSION = "0.5.2"
+VERSION = "0.5.3"
 POOL_VERSION = 5
 BJT = dt.timezone(dt.timedelta(hours=8))
 AUTH_DIR = ".gemini/antigravity-cli"
@@ -4585,19 +4585,6 @@ def _restorable(b: _Bak, label: str) -> str:
     return email
 
 
-# 一段话里像邮箱的片段。前面是空白（或开头）的，@ 前面可以有中日韩文字（宽字符的邮箱）；
-# 紧挨着中文正文的，@ 前面只认非中日韩文字，免得把正文吞进去。@ 后面到空白或中日韩文字为止。
-_EMAIL_RUN = re.compile(r"(?:(?<!\S)[^\s@]+|[^\s@\u2e80-\u9fff\uff00-\uffef]+)@[^\s@\u2e80-\u9fff\uff00-\uffef]+")
-
-
-def _long_emails_out(text: str) -> str:
-    """一段话里长得不正常的邮箱（超过 MAX_EMAIL 个字符或显示宽度）换成占位，正常的不动。"""
-    def fix(m):
-        e = m.group(0)
-        return "（邮箱长得不正常，不显示）" if len(e) > MAX_EMAIL or _w(e) > MAX_EMAIL else e
-    return _EMAIL_RUN.sub(fix, text)
-
-
 @contextlib.contextmanager
 def _stdout_through(say):
     """这一段里打印到标准输出的话，先过一遍 say 再放出去。
@@ -4609,8 +4596,9 @@ def _stdout_through(say):
     finally:
         text = buf.getvalue()
         if text:
-            sys.stdout.write(say(text))
-            sys.stdout.flush()
+            with _defer_interrupts():  # 话已经收住了：放出来的这一下不让中断打断，免得通知丢掉
+                sys.stdout.write(say(text))
+                sys.stdout.flush()
 
 
 @contextlib.contextmanager
@@ -4656,10 +4644,11 @@ def _backups_restore(args) -> int:
         who = _shown_email(b, email)
 
         def say(text: str) -> str:
-            """别处来的话里带邮箱：夹着这份留底自己的令牌值、或者长得不正常的邮箱，换成表里显示的样子。"""
+            """别处来的话：正在收回的这个邮箱换成表里显示的样子，这份留底自己的令牌值遮掉。
+            只做整串替换，不在话里用正则猜别的邮箱的边界（长文本上会很慢，这时还占着锁）。"""
             if who != email:
                 text = text.replace(email, who)
-            return _long_emails_out(_hide(text, b.secrets))
+            return _hide(text, b.secrets)
 
         with _reworded(say):
             recover_journal(lambda text: print(say(text)))  # 留底核对过了，再了结没做完的切换；了结不了就停在这里
@@ -4777,8 +4766,8 @@ def _remove_backups(picked: dict, basis: dict, removed: list) -> int:
         _no_pending_switch()
         pool, _note = _pool_or_note()
         for n, b in sorted(picked.items()):
-            name = _plain(b.name, None, b.secrets)
             now = _read_backup(b.name)
+            name = _plain(b.name, None, tuple(dict.fromkeys(b.secrets + now.secrets)))
             unread = now if now.stamp is None and not now.missing else b if b.stamp is None and not b.missing else None
             if unread is not None:  # 文件在，只是（当时或现在）读不到它的信息：不是「变了」
                 print(f"agyswap：没删 {name}：{unread.problem}，没法核实它", file=sys.stderr)
