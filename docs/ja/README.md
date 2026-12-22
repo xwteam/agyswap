@@ -346,9 +346,3 @@ python3 -m pytest -q tests   # 一時ディレクトリ内で擬似 agy を使�
 <div align="center">
   <sub>単一ファイルの Python プログラム、標準ライブラリのみ | agy（Antigravity CLI）のアカウント切り替え</sub>
 </div>
-
----
-
-## 🔗 リンク
-
-- [**LINUX DO**](https://linux.do/) — 新しい理想のコミュニティ。誠実・友好・団結・専門性を大切にしています。Linux、オープンソースプロジェクト、開発技術について一緒に交流しましょう。

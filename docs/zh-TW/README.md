@@ -346,9 +346,3 @@ python3 -m pytest -q tests   # 在暫存目錄裡用假 agy 跑，不碰真實�
 <div align="center">
   <sub>單檔 Python 程式，只用標準函式庫 | 為 agy（Antigravity CLI）切換帳號</sub>
 </div>
-
----
-
-## 🔗 友情連結
-
-- [**LINUX DO**](https://linux.do/) — 新的理想型社群，真誠、友善、團結、專業，歡迎一起交流 Linux、開源專案與開發技術。

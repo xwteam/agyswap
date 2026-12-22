@@ -346,9 +346,3 @@ python3 -m pytest -q tests   # 임시 디렉터리에서 가짜 agy로 실행하
 <div align="center">
   <sub>표준 라이브러리만 사용하는 단일 파일 Python 프로그램 | agy(Antigravity CLI) 계정 전환 도구</sub>
 </div>
-
----
-
-## 🔗 링크
-
-- [**LINUX DO**](https://linux.do/) — 새로운 이상적인 커뮤니티. 진정성, 친절, 단결, 전문성을 지향합니다. Linux, 오픈소스 프로젝트, 개발 기술에 대해 함께 교류해요.
