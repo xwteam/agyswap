@@ -249,15 +249,15 @@ agyswap status
 2단계의 출력을 보고 두 가지를 확인한 뒤 계속 진행하십시오. 완료되지 않은 전환이 없는지(있으면 먼저 `agyswap recover`로 마무리), 그리고 현재 로그인된 계정이 남겨 두고 싶은 계정인지(아니면 먼저 `agyswap use N`으로 전환)입니다. 확인한 뒤에 자동 전환이 다시 계정을 바꾸지 않도록 먼저 서비스를 중지한 다음 확인하십시오.
 
 ```bash
-# 3. 서비스 파일 삭제
-rm -f ~/.config/systemd/user/agyswap-auto.service \
-      ~/.config/systemd/user/agy-server.service \
-      ~/.config/systemd/user/agy-server-follow.service
+# 3. 서비스 파일 삭제: 처음에 이 저장소에서 복사해 둔 파일만 삭제합니다. 설치한 적이 없는 것은 삭제하지 말고, 이름이 같더라도 직접 작성한 파일은 삭제하지 마십시오
+rm -f ~/.config/systemd/user/agyswap-auto.service          # 자동 전환 서비스를 설치한 경우
+rm -f ~/.config/systemd/user/agy-server.service \
+      ~/.config/systemd/user/agy-server-follow.service     # '화면도 함께 계정 전환'을 설치한 경우
 systemctl --user daemon-reload
 
 # 4. 편집기로 ~/.bashrc에서 해당 함수 부분을 삭제(「# agy 启动函数」(# agy 시작 함수) 주석 줄부터 agy() 함수 끝까지)
 
-# 5. 심볼릭 링크 삭제
+# 5. 심볼릭 링크 삭제(먼저 ls -l ~/.local/bin/agyswap 을 실행해, 저장소의 agyswap.py를 가리키는 심볼릭 링크 그대로인지 확인)
 rm ~/.local/bin/agyswap
 ```
 

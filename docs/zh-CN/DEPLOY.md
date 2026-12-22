@@ -247,15 +247,15 @@ agyswap status
 看第 2 步的输出，确认两件事再往下做：没有没做完的切换（有就先用 `agyswap recover` 了结）；现在登录的就是你想留下的那个号（不是就先 `agyswap use N` 切过去）。先停服务再看，免得看完以后自动切换又换了号。
 
 ```bash
-# 3. 删服务文件
-rm -f ~/.config/systemd/user/agyswap-auto.service \
-      ~/.config/systemd/user/agy-server.service \
-      ~/.config/systemd/user/agy-server-follow.service
+# 3. 删服务文件：只删当初从本仓库复制过去的那几份。没装过的不要删；同名但是你自己写的也不要删
+rm -f ~/.config/systemd/user/agyswap-auto.service          # 装过自动切换服务的
+rm -f ~/.config/systemd/user/agy-server.service \
+      ~/.config/systemd/user/agy-server-follow.service     # 装过「界面跟着换号」的
 systemctl --user daemon-reload
 
 # 4. 用编辑器把 ~/.bashrc 里那段函数删掉（从「# agy 启动函数」那行注释到 agy() 函数结尾）
 
-# 5. 删软链
+# 5. 删软链（先运行 ls -l ~/.local/bin/agyswap 看一眼，确认它还是指向仓库里 agyswap.py 的那个软链）
 rm ~/.local/bin/agyswap
 ```
 

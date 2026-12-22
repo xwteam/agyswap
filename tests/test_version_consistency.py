@@ -19,7 +19,8 @@ class VersionConsistencyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         found = re.findall(r'^VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$', read("agyswap.py"), flags=re.M)
-        assert len(found) == 1, f"agyswap.py 里的 VERSION 行应该恰好一处，实际 {len(found)} 处"
+        if len(found) != 1:
+            raise RuntimeError(f"agyswap.py 里的 VERSION 行应该恰好一处，实际 {len(found)} 处")
         cls.version = found[0]
 
     def test_every_readme_badge_matches_the_program_version(self):
@@ -31,11 +32,15 @@ class VersionConsistencyTest(unittest.TestCase):
     def test_every_readme_lists_the_version_in_recent_updates(self):
         for rel in READMES:
             with self.subTest(readme=rel):
-                rows = [ln for ln in read(rel).splitlines() if ln.startswith("|") and f"v{self.version} " in ln]
-                self.assertTrue(rows, f"{rel} 的「最近更新」表里没有 v{self.version} 这一行")
+                # 「最近更新」表的每一行是「| 日期 | vX.Y.Z - 说明 |」，最新的在最上面
+                versions = re.findall(r"(?m)^\|[^|\n]*\|\s*v([0-9]+\.[0-9]+\.[0-9]+)\b", read(rel))
+                self.assertTrue(versions, f"{rel} 里没找到「最近更新」表")
+                self.assertEqual(versions[0], self.version, f"{rel} 的「最近更新」表第一行应该是 v{self.version}")
 
-    def test_changelog_has_a_section_for_the_version(self):
-        self.assertRegex(read("CHANGELOG.md"), rf"(?m)^## \[{re.escape(self.version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$")
+    def test_changelog_newest_section_is_the_version(self):
+        sections = re.findall(r"(?m)^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - \d{4}-\d{2}-\d{2}$", read("CHANGELOG.md"))
+        self.assertTrue(sections, "CHANGELOG.md 里没有「## [X.Y.Z] - 日期」这样的小节")
+        self.assertEqual(sections[0], self.version, "CHANGELOG.md 最上面那个版本小节应该是当前版本")
 
 
 if __name__ == "__main__":

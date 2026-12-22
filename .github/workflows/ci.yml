@@ -10,7 +10,9 @@ on:
       - "shell/**"
       - "systemd/**"
       - "README.md"
+      - "CHANGELOG.md"
       - "docs/zh-CN/**"
+      - "docs/*/README.md"
       - ".github/workflows/**"
   pull_request:
 

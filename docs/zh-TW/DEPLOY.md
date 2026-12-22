@@ -249,15 +249,15 @@ agyswap status
 看第 2 步的輸出，確認兩件事再往下做：沒有沒做完的切換（有就先用 `agyswap recover` 了結）；現在登入的就是你想留下的那個帳號（不是就先 `agyswap use N` 切過去）。先停服務再看，免得看完以後自動切換又換了帳號。
 
 ```bash
-# 3. 刪服務檔案
-rm -f ~/.config/systemd/user/agyswap-auto.service \
-      ~/.config/systemd/user/agy-server.service \
-      ~/.config/systemd/user/agy-server-follow.service
+# 3. 刪服務檔案：只刪當初從本儲存庫複製過去的那幾份。沒裝過的不要刪；同名但是你自己寫的也不要刪
+rm -f ~/.config/systemd/user/agyswap-auto.service          # 裝過自動切換服務的
+rm -f ~/.config/systemd/user/agy-server.service \
+      ~/.config/systemd/user/agy-server-follow.service     # 裝過「介面跟著換號」的
 systemctl --user daemon-reload
 
 # 4. 用編輯器把 ~/.bashrc 裡那段函式刪掉（從「# agy 启动函数」（# agy 啟動函式）那行註解到 agy() 函式結尾）
 
-# 5. 刪符號連結
+# 5. 刪符號連結（先執行 ls -l ~/.local/bin/agyswap 看一眼，確認它還是指向儲存庫裡 agyswap.py 的那個符號連結）
 rm ~/.local/bin/agyswap
 ```
 

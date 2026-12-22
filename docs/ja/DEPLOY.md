@@ -249,15 +249,15 @@ agyswap status
 手順 2 の出力を見て、次の 2 つの点を確認してから先へ進みます：未完了の切り替えがないこと（あれば先に `agyswap recover` で収束させます）、および現在ログインしているのが残したいアカウントであること（違えば先に `agyswap use N` で切り替えます）。確認した後に自動切り替えが再びアカウントを変えてしまわないよう、先にサービスを停止してから確認してください。
 
 ```bash
-# 3. サービスファイルを削除
-rm -f ~/.config/systemd/user/agyswap-auto.service \
-      ~/.config/systemd/user/agy-server.service \
-      ~/.config/systemd/user/agy-server-follow.service
+# 3. サービスファイルを削除：このリポジトリからコピーしたものだけを削除する。導入していないものは削除しない。同じ名前でも自分で作成したファイルは削除しない
+rm -f ~/.config/systemd/user/agyswap-auto.service          # 自動切り替えサービスを導入している場合
+rm -f ~/.config/systemd/user/agy-server.service \
+      ~/.config/systemd/user/agy-server-follow.service     # 「画面の連動切り替え」を導入している場合
 systemctl --user daemon-reload
 
 # 4. エディタで ~/.bashrc からその関数部分を削除（「# agy 启动函数」（# agy 起動関数）のコメント行から agy() 関数の末尾まで）
 
-# 5. シンボリックリンクを削除
+# 5. シンボリックリンクを削除（先に ls -l ~/.local/bin/agyswap を実行し、リポジトリ内の agyswap.py を指すシンボリックリンクのままであることを確認する）
 rm ~/.local/bin/agyswap
 ```
 

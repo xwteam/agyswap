@@ -249,15 +249,15 @@ agyswap status
 Read the output from step 2 and confirm two things before continuing: there is no unfinished switch (if there is, finalize it with `agyswap recover` first); and the account currently signed in is the one you want to keep (if not, switch to it with `agyswap use N` first). Stop the services before checking so that auto-switch does not switch accounts again after you check.
 
 ```bash
-# 3. Remove service files
-rm -f ~/.config/systemd/user/agyswap-auto.service \
-      ~/.config/systemd/user/agy-server.service \
-      ~/.config/systemd/user/agy-server-follow.service
+# 3. Remove service files: only the ones you originally copied from this repository. Do not remove any you never installed, or a same-named file you wrote yourself
+rm -f ~/.config/systemd/user/agyswap-auto.service          # if you installed the auto-switch service
+rm -f ~/.config/systemd/user/agy-server.service \
+      ~/.config/systemd/user/agy-server-follow.service     # if you installed "keeping open sessions following account switches"
 systemctl --user daemon-reload
 
 # 4. Use an editor to delete that function from ~/.bashrc (from the "# agy 启动函数" ("# agy launcher function") comment line to the end of the agy() function)
 
-# 5. Remove the symlink
+# 5. Remove the symlink (first run ls -l ~/.local/bin/agyswap and confirm it is still the symlink pointing to agyswap.py in the repository)
 rm ~/.local/bin/agyswap
 ```
 

@@ -1,4 +1,4 @@
-"""第五轮 B：每例独立 HOME；除 /proc 枚举用 sleep 外只启动 fake_agy。"""
+"""第五轮 B：每例独立 HOME；除 /proc 枚举那条拿 bash 当替身程序外只启动 fake_agy。"""
 import contextlib
 import ctypes
 import errno
