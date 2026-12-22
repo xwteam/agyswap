@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
   <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-blue?style=flat-square" alt="依赖：仅标准库">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
-  <img src="https://img.shields.io/badge/version-v0.5.1-success?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-v0.5.2-success?style=flat-square" alt="Version">
 </p>
 
 <p>
@@ -50,6 +50,7 @@
 
 | 日期 | 更新内容 |
 |------|----------|
+| 2026-12-22 | v0.5.2 - **新增 `agyswap backups`：看、收回、清理留底。** 留底是删号、重新登录、换号时按需另存下来的登录（数据目录里的 `replaced-*`）。不带参数时只读地列出每一份：什么时候留的、哪个号、为什么留、和账号池里现存的那份是什么关系；`backups restore` 把留底里的登录放进临时目录验证，能用才收回账号池；`backups rm` 按编号、文件名、`--older 天数` 或 `--all` 清理，默认先列出来确认。 |
 | 2026-12-21 | v0.5.1 - **后台自动换号会等界面里这一轮跑完再换**：新设置项 `turn_wait`（默认 600 秒，`0` = 不等）。**开着的交互界面也跟着换号**：新增 `systemd/agy-server.service`、`serverfollow.py`、`shell/agy.bash` 三个零件。修复：systemd 起的 agy 认不出新版登录文件，仓库里的 `agyswap-auto.service` 和 `agy-server.service` 现在都带 `SSH_CONNECTION`。 |
 | 2026-12-20 | v0.5.0 - **切号是一次事务，只有一个提交点**：动登录文件前先写切换记录，提交之前出任何事都尝试撤回；撤回只动这次切换自己放进去的东西。新增 `agyswap recover`、HOME 与数据目录互相绑定、连着被拒的候选先冷却、两种轮替留底（覆盖或切走前另存的一份，每个号各留最近一份）。账号池格式升到 5，旧格式首次写回前先完整备份。 |
 | 2026-12-19 | v0.4.0 - 开发版本，没有单独发布，内容并入 0.5.0：切换核心重写，`agyswap recover` 命令的第一版。 |
@@ -210,13 +211,14 @@ TZ=Asia/Shanghai journalctl --user -u agyswap-auto -n 30   # 看日志；时间�
 | `agyswap use <目标>` | `switch` | 编号 / 完整邮箱 / 邮箱片段 / `next` / `下一个` | 切换到池里的指定账号 |
 | `agyswap rm <目标>` | `remove` | `-y`（`--yes`） | 从池里删掉一个号；删除本身不动 `agy` 当前登录 |
 | `agyswap status` | 无 | 无 | 看当前登录、运行中的 `agy` 进程、自动切换状态和备份 |
+| `agyswap backups` | `backup` | 无 / `restore <目标>` / `rm <目标…>`、`rm --older 天数`、`rm --all`（可加 `-y`，这时不能写编号） | 列出、收回、清理另存下来的登录（留底，`replaced-*`） |
 | `agyswap recover` | 无 | 无 / `--restore` / `--discard` | 查看并了结一次未完成的切换 |
 | `agyswap pause` | 无 | `[分钟]`（1～43200） | 暂停自动切换；不写分钟则一直停到 `resume` |
 | `agyswap resume` | 无 | 无 | 恢复自动切换 |
 | `agyswap config` | 无 | `[项 [值]]` | 查看全部设置、查看单个设置项或修改设置 |
 | `agyswap auto` | 无 | `[--once]` | 运行自动切换循环（平时由后台服务跑）；`--once` 只查一轮 |
 
-`save`、`add` 和实际换号的 `use` 都会验证登录，不提供跳过验证的参数。只想看、不查也不写，用 `agyswap list --cached`；不带值的 `config` 也只读设置。每个命令确切的行为和退出码见[行为参考](REFERENCE.md#命令)。
+`save`、`add` 和实际换号的 `use` 都会验证登录，不提供跳过验证的参数。只想看、不查也不写，用 `agyswap list --cached`；不带值的 `config` 也只读设置，不带参数的 `backups` 只列出留底、同样只读。每个命令确切的行为和退出码见[行为参考](REFERENCE.md#命令)。
 
 ---
 

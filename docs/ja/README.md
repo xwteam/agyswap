@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
   <img src="https://img.shields.io/badge/%E4%BE%9D%E5%AD%98-%E6%A8%99%E6%BA%96%E3%83%A9%E3%82%A4%E3%83%96%E3%83%A9%E3%83%AA%E3%81%AE%E3%81%BF-blue?style=flat-square" alt="依存関係：標準ライブラリのみ">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
-  <img src="https://img.shields.io/badge/version-v0.5.1-success?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-v0.5.2-success?style=flat-square" alt="Version">
 </p>
 
 <p>
@@ -52,6 +52,7 @@
 
 | 日付 | 更新内容 |
 |------|----------|
+| 2026-12-22 | v0.5.2 - **新しいコマンド `agyswap backups` を追加：退避コピーの確認・回収・クリーンアップ。** 退避コピーは、アカウント削除・再ログイン・アカウント切り替え時に必要に応じて別保存されたログイン（データディレクトリ内の `replaced-*`）です。引数なしでは各退避コピーを読み取り専用で一覧表示します（いつ残されたか、どのアカウントか、なぜ残されたか、アカウントプールに現存するレコードとの関係）。`backups restore` は退避コピー内のログインを一時ディレクトリに置いて検証し、利用可能な場合のみアカウントプールへ回収します。`backups rm` は番号、ファイル名、`--older 日数`、または `--all` でクリーンアップし、デフォルトではまず一覧表示して確認を求めます。 |
 | 2026-12-21 | v0.5.1 - **バックグラウンドでの自動アカウント切り替えは、画面内の実行中ターンが終わるのを待ってから切り替えるように変更**：新しい設定項目 `turn_wait`（デフォルト 600 秒、`0` = 待機しない）。**開いている対話画面も連動して切り替える**：`systemd/agy-server.service`、`serverfollow.py`、`shell/agy.bash` の 3 つの構成要素を追加。修正：systemd から起動した agy が新版ログインファイルを認識できない問題を修正し、リポジトリ内の `agyswap-auto.service` と `agy-server.service` の両方に `SSH_CONNECTION` を付与。 |
 | 2026-12-20 | v0.5.0 - **アカウント切り替えは 1 つのトランザクションであり、コミットポイントは 1 か所のみ**：ログインファイルを操作する前にまず切り替えジャーナルを書き込み、コミット前に何か問題が起きた場合はすべてロールバックを試みます。ロールバックでは今回の切り替え自身が配置したもののみを動かします。`agyswap recover`、HOME とデータディレクトリの相互バインド、連続して拒否された候補のクールダウン、2 種類のローテーション退避コピー（上書きする前または切り替えて離れる前に別保存するもので、各アカウントにつきそれぞれ直近の 1 つを保持）を追加。アカウントプール形式を 5 に更新し、旧形式の初回書き戻し前には必ず完全バックアップを作成。 |
 | 2026-12-19 | v0.4.0 - 開発バージョン（単独リリースなし、内容は 0.5.0 に統合）：切り替えコアの書き直し、`agyswap recover` コマンドの初版。 |
@@ -212,13 +213,14 @@ TZ=Asia/Shanghai journalctl --user -u agyswap-auto -n 30   # ログを確認。�
 | `agyswap use <対象>` | `switch` | 番号 / 完全なメールアドレス / メールアドレスの一部 / `next` / `下一个`（「次」の意） | アカウントプール内の指定アカウントへ切り替え |
 | `agyswap rm <対象>` | `remove` | `-y`（`--yes`） | プールからアカウントを 1 件削除。削除自体は `agy` の現在のログインには触れない |
 | `agyswap status` | なし | なし | 現在のログイン、実行中の `agy` プロセス、自動切り替えの状態およびバックアップを表示 |
+| `agyswap backups` | `backup` | なし / `restore <対象>` / `rm <対象…>`、`rm --older 日数`、`rm --all`（`-y` 追加可、その場合番号は指定不可） | 別途保存されたログイン（退避コピー、`replaced-*`）の一覧表示・回収・クリーンアップ |
 | `agyswap recover` | なし | なし / `--restore` / `--discard` | 未完了の切り替えを確認し収束させる |
 | `agyswap pause` | なし | `[分]`（1～43200） | 自動切り替えを一時停止。分数を省略すると `resume` まで停止を継続 |
 | `agyswap resume` | なし | なし | 自動切り替えを再開 |
 | `agyswap config` | なし | `[項目 [値]]` | 全設定の表示、個別設定項目の表示、または設定の変更 |
 | `agyswap auto` | なし | `[--once]` | 自動切り替えループを実行（通常はバックグラウンドサービスが実行）。`--once` は 1 巡のみチェック |
 
-`save`、`add`、および実際にアカウント切り替えを行う `use` はいずれもログインを検証し、検証をスキップする引数は提供しません。照会も書き込みも行わず確認だけしたい場合は `agyswap list --cached` を使用します。値を指定しない `config` も設定の読み取りのみを行います。各コマンドの正確な動作と終了コードは[動作リファレンス](REFERENCE.md#コマンド)を参照してください。
+`save`、`add`、および実際にアカウント切り替えを行う `use` はいずれもログインを検証し、検証をスキップする引数は提供しません。照会も書き込みも行わず確認だけしたい場合は `agyswap list --cached` を使用します。値を指定しない `config` も設定の読み取りのみを行い、引数を指定しない `backups` も退避コピーの一覧表示のみで同様に読み取り専用です。各コマンドの正確な動作と終了コードは[動作リファレンス](REFERENCE.md#コマンド)を参照してください。
 
 ---
 

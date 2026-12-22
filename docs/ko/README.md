@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
   <img src="https://img.shields.io/badge/%EC%9D%98%EC%A1%B4%EC%84%B1-%ED%91%9C%EC%A4%80_%EB%9D%BC%EC%9D%B4%EB%B8%8C%EB%9F%AC%EB%A6%AC%EB%A7%8C-blue?style=flat-square" alt="의존성: 표준 라이브러리만 사용">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
-  <img src="https://img.shields.io/badge/version-v0.5.1-success?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-v0.5.2-success?style=flat-square" alt="Version">
 </p>
 
 <p>
@@ -52,6 +52,7 @@
 
 | 날짜 | 업데이트 내용 |
 |------|----------|
+| 2026-12-22 | v0.5.2 - **`agyswap backups` 신규 추가: 보관본 확인, 회수 및 정리.** 보관본은 계정 삭제, 재로그인, 계정 전환 시 필요에 따라 별도 저장해 둔 로그인(데이터 디렉터리의 `replaced-*`)입니다. 인수 없이 실행하면 각 보관본을 읽기 전용으로 나열합니다(언제 저장되었는지, 어느 계정인지, 왜 남겼는지, 계정 풀의 현존 기록과 어떤 관계인지). `backups restore`는 보관본에 든 로그인을 임시 디렉터리에 넣어 검증하고, 사용 가능할 때만 계정 풀로 회수합니다. `backups rm`은 번호, 파일 이름, `--older 일수` 또는 `--all`로 정리하며, 기본적으로 먼저 목록을 보여 주고 확인을 받습니다. |
 | 2026-12-21 | v0.5.1 - **백그라운드 자동 계정 전환이 화면의 현재 턴이 끝날 때까지 기다렸다가 전환합니다**: 새 설정 항목 `turn_wait`(기본값 600초, `0` = 대기 안 함). **열려 있는 대화형 화면도 함께 계정 전환**: `systemd/agy-server.service`, `serverfollow.py`, `shell/agy.bash` 세 가지 구성 요소를 새로 추가했습니다. 수정: systemd로 실행한 agy가 신버전 로그인 파일을 인식하지 못하던 문제로, 저장소의 `agyswap-auto.service`와 `agy-server.service`에 이제 모두 `SSH_CONNECTION`이 포함됩니다. |
 | 2026-12-20 | v0.5.0 - **계정 전환은 하나의 트랜잭션이며 커밋 지점은 단 하나뿐입니다**: 로그인 파일을 건드리기 전에 먼저 전환 저널을 작성하고, 커밋 전에 어떤 일이 생기든 롤백을 시도합니다. 롤백은 이번 전환에서 직접 배치한 파일만 변경합니다. `agyswap recover`, HOME과 데이터 디렉터리 상호 바인딩, 연속 거부된 후보 우선 쿨다운, 두 종류의 순환 보관본(덮어쓰거나 전환해 나가기 전에 별도 저장하는 사본으로, 계정당 가장 최근 1건씩 보존)을 새로 추가했습니다. 계정 풀 형식을 5로 올렸으며, 구형식은 처음 다시 쓰기 전에 먼저 전체 백업을 남깁니다. |
 | 2026-12-19 | v0.4.0 - 개발 버전으로 단독 배포하지 않고 내용이 0.5.0에 통합되었습니다: 전환 핵심부를 재작성했으며 `agyswap recover` 명령어의 첫 번째 버전이 포함되었습니다. |
@@ -212,13 +213,14 @@ TZ=Asia/Shanghai journalctl --user -u agyswap-auto -n 30   # 로그 확인; 시�
 | `agyswap use <대상>` | `switch` | 번호 / 전체 이메일 / 이메일 일부 / `next` / `下一个`(다음) | 풀의 지정한 계정으로 전환 |
 | `agyswap rm <대상>` | `remove` | `-y`(`--yes`) | 풀에서 계정 하나를 삭제; 삭제 자체는 `agy`의 현재 로그인을 건드리지 않음 |
 | `agyswap status` | 없음 | 없음 | 현재 로그인, 실행 중인 `agy` 프로세스, 자동 전환 상태 및 백업 확인 |
+| `agyswap backups` | `backup` | 없음 / `restore <대상>` / `rm <대상…>`, `rm --older 일수`, `rm --all`(`-y` 추가 가능, 이 경우 번호 지정 불가) | 별도 저장해 둔 로그인(보관본, `replaced-*`) 나열, 회수 및 정리 |
 | `agyswap recover` | 없음 | 없음 / `--restore` / `--discard` | 완료되지 않은 전환 1건을 확인하고 마무리 |
 | `agyswap pause` | 없음 | `[분]`(1~43200) | 자동 전환 일시 중지; 분을 지정하지 않으면 `resume`할 때까지 계속 중지 |
 | `agyswap resume` | 없음 | 없음 | 자동 전환 재개 |
 | `agyswap config` | 없음 | `[항목 [값]]` | 전체 설정 조회, 개별 설정 항목 조회 또는 설정 변경 |
 | `agyswap auto` | 없음 | `[--once]` | 자동 전환 루프 실행(평소에는 백그라운드 서비스가 실행); `--once`는 한 차례만 확인 |
 
-`save`, `add`, 그리고 실제로 계정을 전환하는 `use`는 모두 로그인을 검증하며, 검증을 건너뛰는 인수는 제공하지 않습니다. 조회나 쓰기 없이 확인만 하려면 `agyswap list --cached`를 사용하십시오. 값을 지정하지 않은 `config` 역시 설정을 읽기만 합니다. 각 명령어의 정확한 동작과 종료 코드는 [동작 레퍼런스](REFERENCE.md#명령어)를 참고하십시오.
+`save`, `add`, 그리고 실제로 계정을 전환하는 `use`는 모두 로그인을 검증하며, 검증을 건너뛰는 인수는 제공하지 않습니다. 조회나 쓰기 없이 확인만 하려면 `agyswap list --cached`를 사용하십시오. 값을 지정하지 않은 `config` 역시 설정을 읽기만 하며, 인수 없는 `backups`도 보관본을 나열하기만 하여 마찬가지로 읽기 전용입니다. 각 명령어의 정확한 동작과 종료 코드는 [동작 레퍼런스](REFERENCE.md#명령어)를 참고하십시오.
 
 ---
 

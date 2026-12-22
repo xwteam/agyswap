@@ -132,10 +132,49 @@ agyswap rm -y second@example.com    # Deletes directly without prompting, for sc
 
 - By default, it asks for confirmation in the terminal and deletes only if you reply `y` or `yes`. Pressing Enter directly or pressing Ctrl-D will not delete.
 - When skipping confirmation with `-y` (`--yes`), the target must be specified as an index or full email; an email fragment or `next` is not allowed.
-- Before deleting, it saves this account's login files separately as `replaced-*.json`, and the command prints the path. Delete this file manually only after confirming you no longer need it.
+- Before deleting, it saves this account's login files separately as `replaced-*.json`, and the command prints the path. If you deleted it by mistake, you can restore it with `agyswap backups restore`; once confirmed no longer needed, delete it with `agyswap backups rm` (see [Viewing, Restoring, and Cleaning Up Safekeeping Copies](#viewing-restoring-and-cleaning-up-safekeeping-copies)).
 - `rm` deletes only the copy stored in the pool; deletion itself does not touch the current `agy` login.
 
 **If the deleted account is the exact login that `agy` is currently using**: `agy` continues to work normally, but auto-switch no longer manages it; later, when `use` switches to another account, it will not collect it back into the pool either (it only keeps a backup). To bring it back under management, run `agyswap save` on it (or `add` it again). The program remembers only the most recent 200 logins deleted this way; for details, see [Behavior Reference · Commands](REFERENCE.md#commands).
+
+## Viewing, Restoring, and Cleaning Up Safekeeping Copies
+
+The pool entry saved before removing an account, the copy replaced when signing in again, and logins that need to be preserved separately during a switch (such as ones not yet in the pool or differing from what is in the pool) are all saved aside in the data directory with filenames starting with `replaced-`, referred to below as "safekeeping copies". Normally switching back and forth between two accounts already in the pool does not create an extra copy each time. Regular safekeeping copies have no count limit, and the program does not delete them automatically.
+
+```sh
+agyswap backups                  # List all safekeeping copies (read-only)
+agyswap backups restore 2        # Verify copy #2 and restore it to the account pool
+agyswap backups rm 1 3           # Delete copies #1 and #3; lists them and asks first
+agyswap backups rm --older 30    # Delete copies kept for 30 days or more
+agyswap backups rm --all         # Delete all safekeeping copies
+```
+
+When **listing**, each safekeeping copy takes one row: index, saved time (Beijing time, UTC+8), account, "和池里比" ("compared with pool"), reason it was kept, and filename. Token contents are not displayed in the table.
+
+- Indices are ordered from oldest to newest by saved time and are valid only for the listing just printed: once a rotating safekeeping copy is overwritten it moves toward the end, and whenever safekeeping copies are added or removed, indices shift accordingly. That is why any action by index first lists the selected safekeeping copies for you to confirm. Regular safekeeping copies can be targeted by exact full filename; rotating safekeeping copies reuse the same filename, so operating by filename acts on whatever content that filename holds at the moment the command runs, with no guarantee it is still the same copy you saw in your last listing.
+- The "和池里比" ("compared with pool") column only indicates how this safekeeping copy relates to the existing entry in the pool and cannot tell which one is newer or older. "池里没有这个号" ("this account is not in the pool") means this account is not stored in the pool. "池里 #N 是另一次登录" ("pool #N is a different login") means the pool holds a different login for this account: the safekeeping copy may be older, or it may be newer—for example, if you signed in again directly with `agy`, the copy saved aside when switching accounts is the newer one. "和池里 #N 是同一次登录，文件有差异" ("same login as pool #N, files differ") and "和池里 #N 一字不差" ("identical to pool #N") mean the pool holds the same login. If you are unsure which copy still works, try `restore` first: it enters the pool only if it works, and if the existing copy in the pool differs from it, that previous copy is saved aside first.
+- Entries with `〔轮替〕` ("[rotating]") after the reason are rotating safekeeping copies: there are two kinds, each keeping only the latest copy per account per kind, overwritten automatically by the program so they do not keep piling up.
+- Unreadable files and safekeeping copies that do not hold a single login are also listed with an explanation; they cannot be restored, but they can be deleted.
+
+**Restoring** (`restore`) goes through the same verification flow as `agyswap add --from`: it places the login from the safekeeping copy into a temp directory, lets `agy` confirm there that it still works, and saves it into the account pool only if it passes. Restoring itself does not place anything into `agy`'s current login.
+
+- Specify the target as an index, filename, or full path under the data directory. When given an index, it lists that copy first and restores it only if you reply `y` or `yes`; if, while it waits for your confirmation, this safekeeping copy changes or the pool entry for this account is added, removed, or replaced with a different login, it does not restore—inspect the list again. Specifying a filename or path does not prompt, so use filenames in scripts; the full filename must be given verbatim.
+- If there is an unfinished switch, just like `agyswap add --from`, it finalizes it first (uncommitted switches are rolled back); if it cannot be finalized, it stops without restoring.
+- If the pool already holds a different login for this account, the pool entry is replaced with the safekeeping copy, and the previous copy is saved aside as a new safekeeping copy.
+- The safekeeping copy file itself is left untouched; once you confirm you no longer need it after restoring, delete it with `agyswap backups rm`.
+- A safekeeping copy whose login is no longer valid fails verification and cannot be restored.
+
+**Cleaning up** (`rm`):
+
+- There are three ways to select targets, and only one may be used at a time: indices or filenames (multiple allowed), `--older <days>` (may be specified only once), or `--all`. Flags must be spelled out in full; abbreviations are not accepted.
+- By default, it asks for confirmation in the terminal: it lists the safekeeping copies to delete first and deletes them only if you reply `y` or `yes`. Pressing Enter directly or pressing Ctrl-D will not delete.
+- After confirmation and before deleting, it re-verifies each copy one by one: if a safekeeping copy has changed, or the category of its relationship to the pool has changed (for example, the entry in the pool was just deleted), that copy is not deleted.
+- When skipping confirmation with `-y` (`--yes`), indices are not allowed; you can only specify full filenames, or use `--older <days>` or `--all`.
+- Safekeeping copies contain plaintext login credentials and cannot be recovered once deleted. Think carefully before deleting a copy marked "池里没有这个号" ("this account is not in the pool").
+- `rm` deletes only the safekeeping copy files; it touches neither the account pool nor `agy`'s current login.
+- It refuses to clean up while there is an unfinished switch (safekeeping copies may still be needed then): run `agyswap` first to finalize it—or `agyswap recover` if it cannot be finalized automatically—and then clean up.
+
+Retained directories (`login-*`, `kept-iso-*`) are not managed by `backups`: to restore one, use `agyswap add --from <dir>`; if no longer needed, verify and delete it manually.
 
 ## Auto-Switch
 
@@ -314,7 +353,7 @@ This is `agy`'s own behavior: as soon as the login files are replaced, the share
 
 ### Backups in the data directory keep piling up
 
-Regular `replaced-*.json` backups and retained directories (`login-*`, `kept-iso-*`) have no automatic count limit, and the program does not delete retained ones automatically; only the two rotating safekeeping copies (`replaced-isolated-*` and `replaced-unadopted-*`, which keep only the latest copy per account) do not keep accumulating. Check how many there are periodically with `agyswap status`, and clean them up manually after verifying: they may contain logins newer than what is in the pool, and they are plaintext credentials. For the purpose of each file, see [Behavior Reference · Files in the Data Directory](REFERENCE.md#files-in-the-data-directory).
+Regular `replaced-*.json` backups and retained directories (`login-*`, `kept-iso-*`) have no automatic count limit, and the program does not delete retained ones automatically; only the two types of rotating safekeeping copies (`replaced-isolated-*` and `replaced-unadopted-*`, which keep only the latest copy of each type per account) do not keep accumulating. For safekeeping copies (`replaced-*`), use `agyswap backups` to see what each one is and `agyswap backups rm` to clean them up (see [Viewing, Restoring, and Cleaning Up Safekeeping Copies](#viewing-restoring-and-cleaning-up-safekeeping-copies)); for retained directories, check how many there are with `agyswap status` and clean them up manually after verifying. Both categories may contain logins newer than what is in the pool, and both contain plaintext credentials. For the purpose of each file, see [Behavior Reference · Files in the Data Directory](REFERENCE.md#files-in-the-data-directory).
 
 ### I only want to look without touching anything
 

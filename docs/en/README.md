@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
   <img src="https://img.shields.io/badge/deps-stdlib_only-blue?style=flat-square" alt="Dependencies: standard library only">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
-  <img src="https://img.shields.io/badge/version-v0.5.1-success?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-v0.5.2-success?style=flat-square" alt="Version">
 </p>
 
 <p>
@@ -52,6 +52,7 @@
 
 | Date | Changes |
 |------|---------|
+| 2026-12-22 | v0.5.2 - **Added `agyswap backups`: view, restore, and clean up safekeeping copies.** Safekeeping copies are logins saved aside as needed when removing accounts, signing in again, or switching accounts (the `replaced-*` entries in the data directory). Without arguments, it lists each one read-only: when it was saved, which account it belongs to, why it was kept, and how it relates to the current entry in the account pool; `backups restore` puts the login from a safekeeping copy into a temp directory for verification and restores it to the account pool only if it works; `backups rm` cleans them up by index, filename, `--older <days>`, or `--all`, listing them for confirmation first by default. |
 | 2026-12-21 | v0.5.1 - **Background auto-switch waits for the running turn in the UI to finish before switching**: new setting `turn_wait` (default 600 seconds, `0` = do not wait). **Open interactive sessions also follow account switches**: added three components—`systemd/agy-server.service`, `serverfollow.py`, and `shell/agy.bash`. Fix: agy started by systemd did not recognize new-format login files; `agyswap-auto.service` and `agy-server.service` in the repository now both set `SSH_CONNECTION`. |
 | 2026-12-20 | v0.5.0 - **Switching accounts is a transaction with a single commit point**: writes a switch journal before touching login files, and tries to roll back if anything happens before commit; rollback touches only what this switch itself put in place. Added `agyswap recover`, mutual binding between HOME and the data directory, cooldown for consecutively rejected candidates, and two rotating safekeeping copies (copies saved aside before overwriting or switching away, keeping only the latest copy per account). Account pool format bumped to 5, with a full backup taken before an older format is written back for the first time. |
 | 2026-12-19 | v0.4.0 - Development release, not published separately, merged into 0.5.0: rewrite of the switching core and the first version of the `agyswap recover` command. |
@@ -214,13 +215,14 @@ Running `agyswap` directly (or directly with `--cached`, `-r`, `--refresh`, or `
 | `agyswap use <target>` | `switch` | Index / full email / email fragment / `next` / `下一个` ("next one") | Switch to the specified account in the pool |
 | `agyswap rm <target>` | `remove` | `-y` (`--yes`) | Remove an account from the pool; deletion itself does not touch the current `agy` login |
 | `agyswap status` | None | None | View the current login, running `agy` processes, auto-switch status, and backups |
+| `agyswap backups` | `backup` | None / `restore <target>` / `rm <target…>`, `rm --older <days>`, `rm --all` (optionally with `-y`, in which case indices are not allowed) | List, restore, and clean up logins saved aside (safekeeping copies, `replaced-*`) |
 | `agyswap recover` | None | None / `--restore` / `--discard` | Inspect and finalize an incomplete switch |
 | `agyswap pause` | None | `[minutes]` (1–43200) | Pause auto-switch; if minutes are omitted, remain paused until `resume` |
 | `agyswap resume` | None | None | Resume auto-switch |
 | `agyswap config` | None | `[key [value]]` | View all settings, view a single setting, or change a setting |
 | `agyswap auto` | None | `[--once]` | Run the auto-switch loop (normally run by the background service); `--once` checks once only |
 
-`save`, `add`, and `use` when actually switching accounts all verify the login and provide no flag to skip verification. To only view without checking or writing, use `agyswap list --cached`; `config` without a value also only reads settings. For the exact behavior and exit codes of each command, see [Behavior Reference](REFERENCE.md#commands).
+`save`, `add`, and `use` when actually switching accounts all verify the login and provide no flag to skip verification. To only view without checking or writing, use `agyswap list --cached`; `config` without a value also only reads settings, and `backups` without arguments only lists safekeeping copies and is likewise read-only. For the exact behavior and exit codes of each command, see [Behavior Reference](REFERENCE.md#commands).
 
 ---
 

@@ -39,6 +39,7 @@ import contextvars
 import datetime as dt
 import fcntl
 import hashlib
+import io
 import json
 import math
 import os
@@ -53,7 +54,7 @@ import threading
 import time
 import unicodedata
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 POOL_VERSION = 5
 BJT = dt.timezone(dt.timedelta(hours=8))
 AUTH_DIR = ".gemini/antigravity-cli"
@@ -4226,6 +4227,596 @@ def cmd_auto(args) -> int:
 
 # ---------------------------------------------------------------- 入口
 
+# ---------------------------------------------------------------- 留底：看、收回、清理
+
+BACKUP_PREFIX = "replaced-"
+MAX_BACKUP_FILE = 8 * 1024 * 1024  # 一份留底最多读这么大：几个登录文件（各不超过 MAX_AUTH_FILE）加旧版本的 other_files
+MAX_SHOWN = 4096    # 一段要显示的字最多这么多个字符：再长的原因不显示原文（正常的原因只有几十个字，也免得被正则拖慢）
+MAX_EMAIL = 254     # 邮箱最长也就这么长；再长的不显示原文
+_EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+
+
+class _Bak:
+    """数据目录里的一份留底（replaced-*）。只读取样；stamp 和 digest 用来在删之前核对它还是看到的那一份。"""
+    __slots__ = ("name", "stamp", "digest", "when", "why", "files", "extra", "problem", "secrets", "missing")
+
+    def __init__(self, name: str):
+        self.name = name
+        self.stamp = None    # lstat 取到的文件记号；取不到是 None
+        self.digest = None   # 内容的 sha256；没读成是 None
+        self.when = None     # 留底时间：文件里写的 saved_at，没有就用文件修改时间
+        self.why = ""        # 当时写下的原因
+        self.files = None    # 一组格式合格的登录文件；存的不是登录就是 None
+        self.extra = None    # 旧版本留下、现在不认的文件（other_files）
+        self.problem = None  # 读不出的原因
+        self.secrets = ()    # 这份留底里出现过的令牌值，显示时要遮掉
+        self.missing = False  # 确实没有这个目录项（别的读不到不算：那是「没法核实」，不是「不在了」）
+
+    @property
+    def rotating(self) -> bool:
+        return self.name.startswith((ISOLATED_BACKUP, UNADOPTED_BACKUP))
+
+    @property
+    def token(self) -> tuple:
+        return self.stamp, self.digest
+
+
+def _no_json_constant(name: str):
+    raise ValueError(f"不是标准 JSON：{name}")
+
+
+def _token_values(data) -> tuple:
+    """留底里出现过的全部令牌值：任何位置的 access_token / refresh_token / id_token（8 个字符以上），
+    包括套在字符串或 {"b64": …} 里的令牌文件。只用来在显示时把它们遮掉。不用递归，层数再深也走得完。"""
+    found, todo = set(), [data]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, dict):
+            if set(node) == {"b64"}:
+                raw = _raw_bytes(node)
+                if raw is not None:
+                    with contextlib.suppress(UnicodeDecodeError):
+                        todo.append(raw.decode("utf-8"))
+                continue
+            for k, v in node.items():
+                if k in ("access_token", "refresh_token", "id_token") and isinstance(v, str) and len(v.strip()) >= 8:
+                    found.add(v.strip())
+                todo.append(v)
+        elif isinstance(node, list):
+            todo.extend(node)
+        elif isinstance(node, str) and node.lstrip()[:1] in ("{", "["):
+            with contextlib.suppress(ValueError, RecursionError):
+                todo.append(json.loads(node))
+    return tuple(sorted(found, key=len, reverse=True))  # 长的先遮，免得被它的一段先替换掉
+
+
+def _read_backup(name: str) -> _Bak:
+    """读一份留底。任何读不出、看不懂都记在 problem 里，不抛错：坏的留底也要能列出来、能删。"""
+    b = _Bak(name)
+    path = os.path.join(data_dir(), name)
+    try:
+        st = os.lstat(path)
+    except OSError as e:
+        b.problem = f"读不到（{e.strerror or e}）"
+        b.missing = isinstance(e, FileNotFoundError)
+        return b
+    b.stamp = _file_stamp(st)
+    with contextlib.suppress(OverflowError, OSError, ValueError):
+        b.when = dt.datetime.fromtimestamp(st.st_mtime, dt.timezone.utc)
+    if not stat.S_ISREG(st.st_mode):
+        b.problem = "不是普通文件"
+        return b
+    if st.st_size > MAX_BACKUP_FILE:
+        b.problem = "大得不正常"
+        return b
+    try:
+        with open(path, "rb", opener=_open_known) as f:
+            raw = f.read(MAX_BACKUP_FILE + 1)
+            if len(raw) != st.st_size or _file_stamp(os.fstat(f.fileno())) != b.stamp:
+                b.problem = "读取时文件变了"
+                return b
+    except OSError as e:
+        b.problem = f"读不到（{e.strerror or e}）"
+        return b
+    b.digest = hashlib.sha256(raw).hexdigest()
+    try:
+        data = json.loads(raw.decode("utf-8"), parse_constant=_no_json_constant)
+    except (ValueError, RecursionError):
+        b.problem = "不是合格的 JSON"
+        return b
+    b.secrets = _token_values(data)
+    if not isinstance(data, dict):
+        b.problem = "格式不对"
+        return b
+    if isinstance(data.get("why"), str):
+        b.why = data["why"]
+    saved = _parse_time(data.get("saved_at"))
+    if saved is not None:
+        b.when = saved
+    files = data.get("files")
+    if files and _valid_files(files):
+        b.files = {k: _canonical(v) for k, v in files.items()}
+    extra = data.get("other_files")
+    if extra:  # 非空就记下。不是「文件名 → 内容」这种样子的也记：比较时它不会被当成「池里都有」
+        b.extra = extra
+    return b
+
+
+def _any_backup() -> bool:
+    """数据目录里有没有留底。只看名字，不读内容。"""
+    try:
+        return any(n.startswith(BACKUP_PREFIX) for n in os.listdir(data_dir()))
+    except FileNotFoundError:
+        return False
+
+
+def _list_backups() -> list[_Bak]:
+    """数据目录里全部留底，旧的在前，编号就是这个顺序。
+    编号只对刚列出的这一次有效：轮替留底被覆盖后时间变新、会排到后面；同一秒写下的按文件名排；删掉一份，后面的往前挪。"""
+    try:
+        names = os.listdir(data_dir())
+    except FileNotFoundError:
+        return []
+    out = [_read_backup(n) for n in names if n.startswith(BACKUP_PREFIX)]
+    out.sort(key=lambda b: (b.when or _EPOCH, b.name))
+    return out
+
+
+def _same_bytes(a, b) -> bool:
+    """两组文件逐个字节相同（写法可以不同：字符串或 {"b64": …}）。"""
+    return (isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys()
+            and all(_raw_bytes(a[k]) is not None and _raw_bytes(a[k]) == _raw_bytes(b[k]) for k in a))
+
+
+def _within(part, whole) -> bool:
+    """part 里的每个文件，whole 里都有逐字节相同的一份。"""
+    return (isinstance(part, dict) and isinstance(whole, dict)
+            and all(k in whole and _raw_bytes(part[k]) is not None and _raw_bytes(part[k]) == _raw_bytes(whole[k])
+                    for k in part))
+
+
+def _backup_vs_pool(b: _Bak, pool: dict | None) -> tuple[str, str, str | None]:
+    """这份留底和账号池的关系：(代号, 给人看的话, 邮箱)。
+    same = 登录文件两边逐字节相同，留底带的 other_files 池里那条记录也都有相同的一份。"""
+    if b.problem:
+        return "bad", f"读不出：{b.problem}", None
+    if b.files is None:
+        return "other", "存的不是一份登录", None
+    state, email = ident(b.files)
+    if state != "ok":
+        return "other", {"none": "只有附属文件，没有主登录", "mixed": "两次登录混在一起"}.get(state, "认不出是哪个号"), None
+    if pool is None:
+        return "unknown", "账号池读不出，没法比", email
+    i = find_index(pool, email)
+    if i < 0:
+        return "absent", "池里没有这个号", email
+    acc = pool["accounts"][i]
+    if not record_ok(acc):
+        return "unknown", f"池里 #{i + 1} 的记录有问题，没法比", email
+    if _same_bytes(acc["files"], b.files) and _within(b.extra or {}, acc.get("other_files") or {}):
+        return "same", f"和池里 #{i + 1} 一字不差", email
+    if same_login(acc["files"], b.files):
+        return "samelogin", f"和池里 #{i + 1} 是同一次登录，文件有差异", email
+    return "different", f"池里 #{i + 1} 是另一次登录", email
+
+
+def _hide(s: str, secrets: tuple) -> str:
+    """把 secrets 里的令牌值从一段字里遮掉。"""
+    for secret in secrets:
+        s = s.replace(secret, "[已隐藏]")
+    return s
+
+
+def _shown_why(b: _Bak) -> str:
+    """表里「为什么留的」一栏。长得不正常的原因不显示原文：截断处可能正好切在一个令牌值中间，遮不干净。"""
+    if len(b.why) > MAX_SHOWN:
+        return "（原因长得不正常，不显示）"
+    return _plain(b.why or "（没写）", 60, b.secrets)
+
+
+def _shown_email(b: _Bak, email: str | None) -> str:
+    if not email:
+        return "—"
+    if len(email) > MAX_EMAIL or _w(email) > MAX_EMAIL:
+        return "（邮箱长得不正常，不显示）"
+    return _plain(email, None, b.secrets, redact=False)
+
+
+def _plain(s: str, limit: int | None = None, hide: tuple = (), *, redact: bool = True) -> str:
+    """给终端看的一小段字：hide 里的令牌值遮掉，不可见字符换成 ?，给了 limit 就按显示宽度截断。
+    redact 为真时把令牌样的串也遮掉；邮箱不这么做（正常邮箱里可能碰巧有 ya29. 这样的片段）。"""
+    s = "".join(ch if ch.isprintable() else "?" for ch in _hide(s, hide)[:MAX_SHOWN])
+    if redact:
+        s = _redact(s)
+    if limit is None or _w(s) <= limit:
+        return s
+    out = ""
+    for ch in s:
+        if _w(out + ch) > limit - 1:
+            break
+        out += ch
+    return out + "…"
+
+
+def _print_backups(numbered: list, pool: dict | None) -> None:
+    rows = [("#", "时间（北京时间）", "账号", "和池里比", "为什么留的", "文件")]
+    for n, b in numbered:
+        _code, text, email = _backup_vs_pool(b, pool)
+        when = _bj(b.when, "%Y-%m-%d %H:%M", label="") if b.when else "—"
+        why = _shown_why(b) + ("〔轮替〕" if b.rotating else "")
+        rows.append((str(n), when, _shown_email(b, email), _plain(text, 80), why, _plain(b.name, None, b.secrets)))
+    widths = [max(_w(r[c]) for r in rows) for c in range(5)]
+    for r in rows:
+        print("  ".join(_pad(r[c], widths[c]) for c in range(5)) + "  " + r[5])
+
+
+def _pool_or_note() -> tuple[dict | None, str | None]:
+    """只为对照用的账号池：读不出不该拦住列出和删除，返回 (None, 原因)。
+    不用 load_pool：它是阻塞式打开，账号池要是被换成管道之类的东西，会一直等下去。"""
+    p = pool_path()
+    try:
+        fd = os.open(p, os.O_RDONLY | os.O_NONBLOCK)
+    except FileNotFoundError:
+        try:
+            os.lstat(p)  # 悬空链接不是「还没有账号池」
+        except FileNotFoundError:
+            return {"version": POOL_VERSION, "accounts": []}, None
+        except OSError as e:
+            return None, e.strerror or str(e)
+        return None, f"打不开账号池文件 {p}"
+    except OSError as e:
+        return None, e.strerror or str(e)
+    try:
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return None, f"账号池文件 {p} 不是普通文件"
+            chunks = []
+            while chunk := os.read(fd, 1 << 20):
+                chunks.append(chunk)
+        finally:
+            os.close(fd)
+        return _validate_pool(json.loads(b"".join(chunks).decode("utf-8")), p), None
+    except SwapError:
+        # 校验的报错里带那条记录的邮箱原文；这里只为对照，给一句不带账号的原因就够了
+        return None, f"账号池文件 {p} 里有不合格的记录，`agyswap status` 看详情"
+    except (ValueError, RecursionError):
+        return None, f"账号池文件 {p} 坏了"
+    except OSError as e:
+        return None, e.strerror or str(e)
+
+
+def _pool_login_key(pool: dict | None, email: str | None):
+    """池里这个邮箱现在存的是哪一次登录；没有这个号是 None。等人确认的前后各取一次，用来发现池里换了。"""
+    i = find_index(pool, email) if pool is not None else -1
+    return login_key(pool["accounts"][i]["files"]) if i >= 0 else None
+
+
+def _relation(b: _Bak, pool: dict | None) -> str:
+    """留底和池的关系粗分几类。等人确认的前后各算一次：类别变了就不删
+    （比如池里那一份刚被别的命令删掉，这份留底成了仅有的一份）。同一次登录里文件刷新不算变。"""
+    code = _backup_vs_pool(b, pool)[0]
+    return "held" if code in ("same", "samelogin") else code
+
+
+def _backup_number(target: str) -> int | None:
+    """目标写的是不是编号。位数多得不正常的也算编号（当然不会有这一份），不拿去转整数。"""
+    t = target.strip()
+    if not (t.isascii() and t.isdigit()):
+        return None
+    return int(t) if len(t) <= 9 else 10 ** 9
+
+
+def _confirm(question: str, refusal: str) -> None:
+    """问一句；只有回 y / yes 才算同意。没输入就结束了、输入读不懂，都当没同意。"""
+    try:
+        ans = input(question)
+    except (EOFError, RuntimeError, UnicodeError):
+        ans = ""
+    if ans.strip().lower() not in ("y", "yes"):
+        raise SwapError(refusal)
+
+
+def _no_such_backup(name: str) -> SwapError:
+    return SwapError(f"没有叫 {_plain(name, 120)} 的留底（`agyswap backups` 看编号和文件名）")
+
+
+def _backup_name(target: str) -> str:
+    """把写成文件名或路径的目标变成数据目录里的一个文件名。只认原样写的名字，不猜：
+    不去首尾空白，不退回相近的名字；带目录的，那个目录得真的存在、而且就是数据目录。"""
+    where, name = os.path.split(target)
+    if where:
+        try:
+            inside = os.path.samefile(where, data_dir())
+        except OSError:
+            inside = False
+        if not inside:
+            raise SwapError(f"这个路径不在数据目录 {data_dir()} 里；这里只处理数据目录里的留底")
+    if not name.startswith(BACKUP_PREFIX):
+        raise _no_such_backup(name)
+    return name
+
+
+def _resolve_backup(entries: list, target: str) -> tuple[int, _Bak]:
+    """编号，或文件名（可以带数据目录的路径）。返回 (编号, 留底)。"""
+    n = _backup_number(target)
+    if n is not None:
+        if not 1 <= n <= len(entries):
+            shown = target.strip() if n < 10 ** 9 else target.strip()[:9] + "…"
+            raise SwapError(f"没有第 {shown} 份留底（现在共 {len(entries)} 份，`agyswap backups` 看编号）")
+        return n, entries[n - 1]
+    name = _backup_name(target)
+    for n, b in enumerate(entries, 1):
+        if b.name == name:
+            return n, b
+    raise _no_such_backup(name)
+
+
+def _backups_list() -> int:
+    entries = _list_backups()
+    if not entries:
+        print(f"没有留底（{data_dir()} 里没有 {BACKUP_PREFIX}* 文件）。")
+    else:
+        pool, note = _pool_or_note()
+        _print_backups(list(enumerate(entries, 1)), pool)
+        print(f"共 {len(entries)} 份留底，在 {data_dir()}。里面是明文登录凭证。")
+        if note:
+            print(f"账号池读不出（{_plain(note, 300)}），「和池里比」一栏没法填。")
+        print("收回账号池：`agyswap backups restore 编号`（先在副本上验证，能用才收）。")
+        print("清理：`agyswap backups rm 编号 …`，或用 --older 天数、--all；删之前会列出来让你确认。")
+    with contextlib.suppress(OSError):
+        dirs = [n for n in os.listdir(data_dir()) if n.startswith(("login-", "kept-iso-"))]
+        if dirs:
+            print(f"另有 {len(dirs)} 个留着没删的登录目录（`agyswap status` 会列出；"
+                  f"要收回用 `agyswap add --from 目录`）。")
+    return 0
+
+
+def _restorable(b: _Bak, label: str) -> str:
+    """这份留底能不能收回：读得出、是一份认得出的登录。能就返回邮箱，不能就说明原因。"""
+    if b.problem:
+        raise SwapError(f"{label} 读不出（{b.problem}），没法收回")
+    if b.files is None:
+        raise SwapError(f"{label} 里存的不是一份登录（{_shown_why(b)}），没法收回")
+    state, email = ident(b.files)
+    if state != "ok":
+        raise SwapError(f"{label} " + {"none": "里只有附属文件，没有主登录",
+                                       "mixed": "里是两次登录的文件混在一起"}.get(state, "里看不出是哪一个号")
+                        + "，没法收回")
+    return email
+
+
+_EMAIL_RUN = re.compile(r"[^\s@\u2e80-\u9fff\uff00-\uffef]+@[A-Za-z0-9.\-]+")
+
+
+def _long_emails_out(text: str) -> str:
+    """一段话里长得不正常的邮箱（超过 MAX_EMAIL 个字符或显示宽度）换成占位，正常的不动。"""
+    def fix(m):
+        e = m.group(0)
+        return "（邮箱长得不正常，不显示）" if len(e) > MAX_EMAIL or _w(e) > MAX_EMAIL else e
+    return _EMAIL_RUN.sub(fix, text)
+
+
+@contextlib.contextmanager
+def _stdout_through(say):
+    """这一段里打印到标准输出的话，先过一遍 say 再放出去。
+    _import_login 里了结切换的通知是直接 print 的，话里带账号；等这一段结束（或出错）时一并放出。"""
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            yield
+    finally:
+        text = buf.getvalue()
+        if text:
+            sys.stdout.write(say(text))
+            sys.stdout.flush()
+
+
+@contextlib.contextmanager
+def _reworded(say):
+    """里面抛出的 SwapError，话先过一遍 say 再往外报（遮令牌值、换掉长得不正常的邮箱）。"""
+    try:
+        yield
+    except SwapError as e:
+        if e.args and isinstance(e.args[0], str):
+            e.args = (say(e.args[0]), *e.args[1:])
+        raise
+
+
+def _backups_restore(args) -> int:
+    first = seen = shown = None
+    if _backup_number(args.target) is not None:
+        # 编号只对刚列出的那一次有效：先把这一份亮出来，问过再动；等确认时不占锁
+        n, first = _resolve_backup(_list_backups(), args.target)
+        pool, note = _pool_or_note()
+        _print_backups([(n, first)], pool)
+        email = _restorable(first, _plain(first.name, None, first.secrets))  # 收不了的不用问
+        if pool is None:  # 没法记下「确认时池里是什么样」，确认之后也就没法核对：不往下走
+            raise SwapError(f"账号池读不出（{_plain(note or '', 300)}），没法核对这份留底和池里的关系，没收回；"
+                            f"先用 `agyswap status` 看看账号池")
+        if not _stdin_is_tty() and not os.environ.get("AGYSWAP_ALLOW_NO_TTY"):
+            raise SwapError("按编号收回要先确认；在脚本里请写完整的文件名")
+        _confirm("收回这一份？[y/N] ", "没收回")
+        name, seen = first.name, first.token
+        shown = (_pool_login_key(pool, email),)  # 包一层：None（池里没有这个号）也是一种看到的结果
+    else:
+        name = _backup_name(args.target)
+    with pool_lock():
+        b = _read_backup(name)  # 只重读点名的这一份
+        label = _plain(name, None, b.secrets or (first.secrets if first else ()))
+        if b.stamp is None and not b.missing:
+            raise SwapError(f"{label} {b.problem}，没法核实它，没收回")
+        if seen is not None:
+            if b.stamp is None or b.token != seen:
+                raise SwapError(f"{label} 在等你确认的这会儿变了，没收回；重新运行 `agyswap backups` 看一遍")
+        elif b.stamp is None:
+            raise _no_such_backup(name)
+        email = _restorable(b, label)
+        who = _shown_email(b, email)
+
+        def say(text: str) -> str:
+            """别处来的话里带邮箱：夹着这份留底自己的令牌值、或者长得不正常的邮箱，换成表里显示的样子。"""
+            if who != email:
+                text = text.replace(email, who)
+            return _long_emails_out(_hide(text, b.secrets))
+
+        with _reworded(say):
+            recover_journal(lambda text: print(say(text)))  # 留底核对过了，再了结没做完的切换；了结不了就停在这里
+            pool = load_pool()
+        if shown is not None and shown[0] != _pool_login_key(pool, email):
+            raise SwapError(f"等你确认的这会儿，池里 {who} 的记录变了（换成了另一次登录，或者刚被加进来、被删掉），"
+                            f"没收回；重新运行 `agyswap backups` 看一遍")
+        i = find_index(pool, email)
+        sample = _Import(b.files, pool["accounts"][i] if i >= 0 else None)
+    with _reworded(say), _stdout_through(say):
+        email, msg = _import_login(sample)
+    print(f"{say(msg)}（从留底 {label} 收回，验证只在副本上做；留底文件没动）")
+    if b.extra:
+        known = isinstance(b.extra, dict) and all(isinstance(k, str) and _raw_bytes(v) is not None
+                                                  for k, v in b.extra.items())
+        count = f" {len(b.extra)} 个" if known else "（格式认不出）"
+        print(f"这份留底里还有旧版本留下、现在不认的文件{count}，没有收进池里。")
+    with _reworded(say):
+        pool = load_pool()  # 编号按现在的池给（刚才存完到现在，池可能又被别的命令改过）
+    i, live = find_index(pool, email), Live(pool)
+    if i < 0:
+        print(f"（{who} 刚收回就又被别的命令从池里删掉了。）")
+        return 0
+    acc = pool["accounts"][i]
+    if not record_ok(acc) or not same_login(acc["files"], b.files):
+        print(f"刚收回的 {who} 登录已被替换或无法核实，请重新查看账号池。")
+        return 0
+    print(f"它在池里是 #{i + 1}。")
+    if live.snap.problems:
+        print(say(live.notes()[0]) + "，不能确认 agy 当前用的是哪份登录。")
+    elif live.state == "ok" and live.idx == i and live.conflict:
+        print(f"agy 现在登录的也是 {who}，但不是刚收回的这一次登录；运行 `agyswap use {i + 1}` 换成刚收回的这份。")
+    elif live.managed and live.idx == i:
+        if live.snap.files != acc["files"]:
+            print("agy 现场与池里是同一次登录，但文件不同，不能确认哪份更新。")
+        else:
+            print("当前现场与池中记录一致，属于同一次登录。")
+    else:
+        cur = _shown_email(b, live.email) if live.state == "ok" else "（没登录或认不出）"
+        print(f"agy 现在登录的是 {cur}；要换过去运行 `agyswap use {i + 1}`。")
+    return 0
+
+
+def _no_pending_switch() -> None:
+    """清理留底只删留底。有没做完的切换时留底可能还用得上，而且这里不该顺手去撤回或了结它：拒绝，什么都不动。"""
+    note = pending_journal_note()
+    if note is None:
+        return
+    if note.startswith(JOURNAL_UNKNOWN):
+        raise SwapError(note + "这会儿不清理留底。")
+    raise SwapError("有一次切换没做完，留底可能还用得上，这会儿不清理；先运行 `agyswap` 把它了结"
+                    "（了结不了用 `agyswap recover`），再来清理")
+
+
+def _backups_rm(args) -> int:
+    older = args.older or []
+    if len(older) > 1:  # argparse 只留最后一个值：前面写错的天数不能被后面的悄悄盖掉
+        raise SwapError("--older 只能写一次")
+    days = older[0] if older else None
+    if sum((bool(args.targets), days is not None, args.all)) != 1:
+        raise SwapError("要删哪些：写编号或文件名，或者在 --older 天数、--all 里选一个（不能混着用）")
+    if days is not None and days < 1:
+        raise SwapError("--older 后面写天数，至少是 1")
+    if args.yes and any(_backup_number(t) is not None for t in args.targets):
+        raise SwapError("带 -y 时要写完整的文件名，不能写编号（留底一增减，编号就变）")
+    try:
+        cutoff = now_utc() - dt.timedelta(days=days) if days is not None else None
+    except OverflowError:
+        raise SwapError("--older 后面的天数大得不正常") from None
+    # 点名的文件名和路径在取锁之前就按原样查好、换成数据目录里的名字：
+    # 首次取锁会新建管理目录和链接，不能让它把一条原本不存在的路径变成有效的
+    targets = [t if _backup_number(t) is not None else _backup_name(t) for t in args.targets]
+    _no_pending_switch()  # 只读地先看一眼：有没做完的切换，哪怕这会儿没有留底可删，也照实拒绝
+    if not _any_backup():  # 一份留底都没有：不拿锁，也就不会顺带建数据目录和管理文件
+        for t in targets:
+            _resolve_backup([], t)  # 点了名的要照实说没有
+        print("没有符合条件的留底，什么都没删。")
+        return 0
+    with pool_lock():
+        _no_pending_switch()
+        entries = _list_backups()
+        pool, note = _pool_or_note()  # 对照用：填「和池里比」一栏、记下每份和池里的关系；读不出也照样能删
+        if targets:
+            picked = dict(_resolve_backup(entries, t) for t in targets)
+        else:
+            picked = {n: b for n, b in enumerate(entries, 1)
+                      if args.all or (cutoff is not None and b.when is not None and b.when <= cutoff)}
+        basis = {n: _relation(b, pool) for n, b in picked.items()}
+    if not picked:
+        print("没有符合条件的留底，什么都没删。")
+        return 0
+    _print_backups(sorted(picked.items()), pool)
+    if note:
+        print(f"账号池读不出（{_plain(note, 300)}），「和池里比」一栏没法填。")
+    print("留底里是明文登录凭证；删掉就找不回来了。")
+    if not args.yes:  # 等人确认的时候不占着锁，免得卡住自动切换
+        if not _stdin_is_tty() and not os.environ.get("AGYSWAP_ALLOW_NO_TTY"):
+            raise SwapError("要确认才删；在脚本里用 -y，并且写完整的文件名（或 --older 天数、--all）")
+        _confirm(f"删掉这 {len(picked)} 份留底？[y/N] ", "没删")
+    removed = []
+    try:
+        return _remove_backups(picked, basis, removed)
+    except BaseException:
+        if removed:  # 删到一半出错或被打断：已经删掉的照实说，目录尽量落盘
+            with contextlib.suppress(OSError):
+                _fsync_dir(data_dir())
+            print(f"agyswap：没有正常结束；已经删掉 {len(removed)} 份留底：{'、'.join(removed)}",
+                  file=sys.stderr)
+        raise
+
+
+def _remove_backups(picked: dict, basis: dict, removed: list) -> int:
+    kept = 0
+    with pool_lock():
+        _no_pending_switch()
+        pool, _note = _pool_or_note()
+        for n, b in sorted(picked.items()):
+            name = _plain(b.name, None, b.secrets)
+            now = _read_backup(b.name)
+            unread = now if now.stamp is None and not now.missing else b if b.stamp is None and not b.missing else None
+            if unread is not None:  # 文件在，只是（当时或现在）读不到它的信息：不是「变了」
+                print(f"agyswap：没删 {name}：{unread.problem}，没法核实它", file=sys.stderr)
+                kept += 1
+                continue
+            if now.stamp is None or now.token != b.token:
+                print(f"agyswap：没删 {name}：它在这会儿变了，或者已经不在了", file=sys.stderr)
+                kept += 1
+                continue
+            if _relation(now, pool) != basis[n]:
+                print(f"agyswap：没删 {name}：池里的记录在这会儿变了，它和池里的关系跟刚才列出的不一样；"
+                      f"重新运行 `agyswap backups` 看一遍", file=sys.stderr)
+                kept += 1
+                continue
+            with _defer_interrupts():  # 删掉和记下「已删」之间不能被打断，否则汇报会漏掉这一份
+                try:
+                    os.unlink(os.path.join(data_dir(), b.name))
+                except OSError as e:
+                    print(f"agyswap：没删成 {name}（{e.strerror or e}）", file=sys.stderr)
+                    kept += 1
+                    continue
+                removed.append(name)
+        if removed:
+            _fsync_dir(data_dir())
+    done = f"已删掉 {len(removed)} 份留底" + (f"：{'、'.join(removed)}" if removed else "")
+    print(done + (f"；有 {kept} 份没删（原因见上）" if kept else ""))
+    if kept and removed:  # 只删成了一部分：只看标准错误的人也要知道哪几份已经没了
+        print(f"agyswap：{done}；另有 {kept} 份没删", file=sys.stderr)
+    return 1 if kept else 0
+
+
+def cmd_backups(args) -> int:
+    action = getattr(args, "action", None) or "list"
+    if action == "restore":
+        return _backups_restore(args)
+    if action == "rm":
+        return _backups_rm(args)
+    return _backups_list()
+
+
 LIST_FLAGS = ("--cached", "-r", "--refresh", "--json")
 
 
@@ -4263,6 +4854,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("status", help="看 agy 现在登录的是谁、自动切换服务在不在跑")
     s.set_defaults(func=cmd_status)
+
+    s = sub.add_parser("backups", aliases=["backup"],
+                       help="看、收回、清理另存下来的登录（留底）：agyswap backups [restore 目标 | rm 目标…]")
+    s.set_defaults(func=cmd_backups)
+    acts = s.add_subparsers(dest="action")
+    acts.add_parser("list", help="列出留底（默认）")
+    # 收回和清理不接受长选项的缩写：--al、--ye 这种写法不能悄悄生效
+    a = acts.add_parser("restore", allow_abbrev=False, help="把一份留底验证后收回账号池（验证只在副本上做）")
+    a.add_argument("target", metavar="目标", help="编号、文件名，或数据目录下的完整路径；写编号会先列出这一份、问一句")
+    a = acts.add_parser("rm", allow_abbrev=False, help="删掉留底：写编号或文件名，或者用 --older 天数 / --all")
+    a.add_argument("targets", nargs="*", metavar="目标", help="编号或文件名，可以写多个")
+    a.add_argument("--older", type=int, action="append", metavar="天数", help="删掉留了这么多天及以上的（只能写一次）")
+    a.add_argument("--all", action="store_true", help="全部留底")
+    a.add_argument("-y", "--yes", action="store_true", help="不问直接删（这时不能写编号，要写完整文件名）")
 
     s = sub.add_parser("config", help="看或改自动切换的设置：agyswap config [项 [值]]")
     s.add_argument("key", nargs="?")
