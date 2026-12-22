@@ -659,13 +659,15 @@ sys.exit(main(['use', '2']))
         elf = Path(self.home, 'stand-in')
         alias = Path(self.home, 'alias')
         alias.symlink_to(elf)
-        shutil.copy(shutil.which('sleep'), elf)
+        # 拿 bash 当替身程序：它是独立的可执行文件，换个名字运行也照常工作。
+        # （有的系统上 sleep 是「多合一」工具集里的一个名字，换了文件名就拒绝运行。）
+        shutil.copy(shutil.which('bash'), elf)
         with mock.patch.dict(os.environ, AGYSWAP_AGY=str(alias)):
-            with subprocess.Popen([alias, '10']) as proc:
+            with subprocess.Popen([alias, '-c', 'read _'], stdin=subprocess.PIPE) as proc:   # 等标准输入，一直活着
                 try:
                     self.assertIn(proc.pid, S.running_agy_pids()[0])
                     replacement = elf.with_suffix('.new')
-                    shutil.copy(shutil.which('sleep'), replacement)
+                    shutil.copy(shutil.which('bash'), replacement)
                     replacement.replace(elf)
                     self.assertTrue(os.readlink(f'/proc/{proc.pid}/exe').endswith(' (deleted)'))
                     self.assertIn(proc.pid, S.running_agy_pids()[0])

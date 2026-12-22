@@ -287,7 +287,7 @@ agyswap/
 ├── shell/
 │   └── agy.bash                    # agy() 함수, ~/.bashrc에 추가
 ├── tests/                          # pytest 테스트; fake_agy.py는 가짜 agy, fixtures/는 이전 버전의 agyswap.py(테스트 소재)
-├── tools/                          # 변이 테스트: mutate.py는 실행 도구, mutations.py는 변이 목록이며, 그 밖에 예시 목록, 샤딩 및 빠른 실행 스크립트(대조표 mut_killmap.json 포함)가 있음; set_version.py로 버전 번호 일괄 변경
+├── tools/                          # 변이 테스트: mutate.py는 실행 도구, mutations.py는 변이 목록이며, 그 밖에 예시 목록, 샤딩 및 빠른 실행 스크립트(대조표 mut_killmap.json 포함)가 있음
 ├── docs/
 │   ├── PLAN-0.5.md                 # 설계 사양
 │   └── zh-CN/ zh-TW/ en/ ja/ ko/   # 다섯 가지 언어의 문서(README / USAGE / REFERENCE / DEPLOY), 중국어 간체를 기준으로 함

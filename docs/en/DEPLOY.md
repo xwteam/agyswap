@@ -263,25 +263,22 @@ rm ~/.local/bin/agyswap
 
 Steps 1, 3, 4, and 5 do not themselves sign you out of `agy` or delete login files or the data directory. If you run `agyswap recover` or `agyswap use` yourself after step 2, those commands will modify the login files according to their own rules.
 
-**Finally, for the repository directory `~/agyswap`, confirm each item below before deleting it; if you are unsure about even one item, do not delete it yet:**
+**It is up to you whether to delete entire directories such as the repository directory and the data directory; `agyswap` has no command to delete them for you, and no ready-to-run deletion command is provided here. Confirm each item below before deleting anything; if you are unsure about even one item, leave the directory in place for now:**
 
-- The real location of the data directory is not inside the repository directory: `readlink -e ~/.agyswap.data` (default is `~/.local/share/agyswap`; check carefully especially if you have used `AGYSWAP_DIR` or `XDG_DATA_HOME`).
-- The real locations of the two directories containing login files are also not inside the repository directory: `readlink -e ~/.agyswap.auth ~/.agyswap.config`.
-- If a command above reports an error or produces no output, or if you cannot make sense of the paths it outputs, do not delete the repository directory.
-- There is nothing else in the repository directory that you want to keep.
+- **The directory you intend to delete is used only by `agyswap` and contains nothing else you want to keep.** With the default layout, the repository directory is `~/agyswap` and the data directory is `~/.local/share/agyswap/`; both contain only items belonging to `agyswap`. If you have used `AGYSWAP_DIR` or `XDG_DATA_HOME`, the data directory may be shared with another program or may be inside the repository directory.
+- **The real locations of the data directory and the two login directories are neither the directory you intend to delete nor anywhere inside it.** Run each of `readlink -e ~/.agyswap.data`, `readlink -e ~/.agyswap.auth`, and `readlink -e ~/.agyswap.config` once, and compare the paths they output against the directory you intend to delete. If any command reports an error or produces no output, treat this check as unconfirmed.
+- **The paths to the login files and the data directory do not pass through the directory you intend to delete.** If the path to the real location of `~/.gemini/antigravity-cli`, `~/.config/antigravity`, or the data directory goes through any symlinks, none of those intervening symlinks can be inside the directory you intend to delete either.
+- **The data directory contains plaintext credentials.** If you keep it, you can continue using it if you reinstall later, but you must keep safeguarding it as credentials; if you delete it, the logins of other accounts in the pool and all backups are gone, and you will have to sign in again to use those accounts later.
 
-Once all of these are confirmed, remove the repository directory yourself.
+The following are items `agyswap` leaves elsewhere. Removing the services, function, and command entry point (steps 1, 3, 4, and 5) does not touch them:
 
-When neither the data directory nor the login directories are inside the repository directory, the steps above do not touch the following items; decide for yourself how to handle them:
-
-- **The data directory (default `~/.local/share/agyswap/`) contains plaintext credentials.** If you keep it, you can continue using it if you reinstall later, but you must keep safeguarding it as credentials; if you delete it, the logins of other accounts in the pool and all backups are gone, and you will have to sign in again to use those accounts later. If you want to delete it, first use `readlink -e` as shown above to confirm that neither login directory is inside the data directory (if either is inside, deleting the data directory will also delete `agy`'s current login files), then delete the data directory at its actual path. With the default layout, the command is `rm -rf ~/.local/share/agyswap`.
 - **Management files created by `agyswap` outside the data directory** are all symlinks or lock files, not login files:
   - Under HOME: `~/.agyswap.data` (pointing to the data directory), `~/.agyswap.auth` and `~/.agyswap.config` (pointing to the real directories of `~/.gemini/antigravity-cli` and `~/.config/antigravity`), and `~/.agyswap.lock` (lock file);
   - Inside the auth and config directories: `~/.gemini/antigravity-cli/.agyswap.owner` and `~/.config/antigravity/.agyswap.owner` (pointing to `~/.agyswap.lock`);
   - There is also `.agyswap.home` inside the data directory (pointing back to HOME), which is handled together with the data directory.
 
   Delete them only when you are sure you will no longer use `agyswap`; leave them untouched if you plan to keep using it—the [Behavior Reference](REFERENCE.md#files-in-the-data-directory) explicitly states not to delete these markers to silence error messages. If the program has ever exited abnormally, `.agyswap-tmp-*` temporary files may also remain in the auth and config directories; treat them as plaintext credentials.
-- **`agy`'s login.** When the login directories are not inside the repository directory, uninstalling does not sign out of `agy` and does not delete login files; `agy` continues using whichever account was signed in at the moment of uninstallation.
+- **`agy`'s login.** Removing the services, function, and command entry point does not in itself sign you out of `agy` or delete login files; if you have deleted neither the login files nor the paths to them, `agy` continues using whichever account was signed in at the moment of uninstallation.
 
 ## Where Data Is Stored
 

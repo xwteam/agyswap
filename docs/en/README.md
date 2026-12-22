@@ -289,7 +289,7 @@ agyswap/
 ├── shell/
 │   └── agy.bash                    # agy() function, added to ~/.bashrc
 ├── tests/                          # pytest tests; fake_agy.py is the fake agy, fixtures/ holds historical versions of agyswap.py (test fixtures)
-├── tools/                          # Mutation testing: mutate.py is the runner, mutations.py is the mutation list, plus an example list, sharding and fast-run scripts (including lookup table mut_killmap.json); set_version.py updates version numbers uniformly
+├── tools/                          # Mutation testing: mutate.py is the runner, mutations.py is the mutation list, plus an example list, sharding and fast-run scripts (including lookup table mut_killmap.json)
 ├── docs/
 │   ├── PLAN-0.5.md                 # Design specification
 │   └── zh-CN/ zh-TW/ en/ ja/ ko/   # Documentation in five languages (README / USAGE / REFERENCE / DEPLOY), with Simplified Chinese as the source of truth

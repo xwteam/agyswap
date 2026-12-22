@@ -287,7 +287,7 @@ agyswap/
 ├── shell/
 │   └── agy.bash                    # agy() 函式，放進 ~/.bashrc
 ├── tests/                          # pytest 測試；fake_agy.py 是假 agy，fixtures/ 是歷史版本的 agyswap.py（測試素材）
-├── tools/                          # 變異測試：mutate.py 是執行工具，mutations.py 是變異清單，另有範例清單、分片和快跑腳本（含對照表 mut_killmap.json）；set_version.py 統一改版本號
+├── tools/                          # 變異測試：mutate.py 是執行工具，mutations.py 是變異清單，另有範例清單、分片和快跑腳本（含對照表 mut_killmap.json）
 ├── docs/
 │   ├── PLAN-0.5.md                 # 設計規格
 │   └── zh-CN/ zh-TW/ en/ ja/ ko/   # 五種語言的文件（README / USAGE / REFERENCE / DEPLOY），以簡體中文為準

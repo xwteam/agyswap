@@ -287,7 +287,7 @@ agyswap/
 ├── shell/
 │   └── agy.bash                    # agy() 関数（~/.bashrc に配置）
 ├── tests/                          # pytest テスト。fake_agy.py は擬似 agy、fixtures/ は過去バージョンの agyswap.py（テスト素材）
-├── tools/                          # ミューテーションテスト：mutate.py は実行ツール、mutations.py はミューテーション一覧、ほかにサンプル一覧・分割および高速実行スクリプト（対応表 mut_killmap.json を含む）。set_version.py はバージョン番号を一括変更
+├── tools/                          # ミューテーションテスト：mutate.py は実行ツール、mutations.py はミューテーション一覧、ほかにサンプル一覧・分割および高速実行スクリプト（対応表 mut_killmap.json を含む）
 ├── docs/
 │   ├── PLAN-0.5.md                 # 設計仕様
 │   └── zh-CN/ zh-TW/ en/ ja/ ko/   # 5 言語のドキュメント（README / USAGE / REFERENCE / DEPLOY）。簡体字中国語を正とする
