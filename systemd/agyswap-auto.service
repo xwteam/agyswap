@@ -1,0 +1,22 @@
+[Unit]
+Description=agyswap：agy（Antigravity CLI）账号自动切换
+# 查额度失败只会跳过这一轮，下一轮再查，所以不用等网络就绪。
+
+[Service]
+Type=simple
+Environment=AGYSWAP_AGY=%h/.local/bin/agy
+# agy 只有在「像 SSH 会话」的环境里（有 SSH_CONNECTION 之类的变量）才读新版登录文件
+# antigravity-oauth-token-unified；systemd 起的服务没有这些变量，新版登录的号会被 agy 当成「没登录」。
+# 终端里的 agy 都是经 SSH 进来的，这里补上同样的环境，两边才看到同一份登录。
+Environment="SSH_CONNECTION=127.0.0.1 0 127.0.0.1 22"
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PYTHONUNBUFFERED=1
+# 前台循环：每隔一段时间查当前号额度，快用完时换到剩余最多的号。
+# 阈值、间隔等用 `agyswap config` 改，下一轮生效，不用重启服务。
+ExecStart=/usr/bin/python3 %h/agyswap/agyswap.py auto
+Restart=always
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=default.target

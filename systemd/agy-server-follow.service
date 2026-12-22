@@ -1,0 +1,12 @@
+[Unit]
+Description=agy 共享后台服务的跟班：agyswap 换号后重启 agy-server，没有界面挂着时把它停掉
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/agyswap/serverfollow.py watch
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target

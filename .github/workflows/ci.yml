@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.py"
+      - "tests/**"
+      - "tools/**"
+      - "shell/**"
+      - "systemd/**"
+      - "README.md"
+      - "docs/zh-CN/**"
+      - ".github/workflows/**"
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: Run tests (fake agy in temp HOME; never touches a real login)
+        run: python -m pytest -q tests

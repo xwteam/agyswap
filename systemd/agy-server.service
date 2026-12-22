@@ -1,0 +1,27 @@
+[Unit]
+Description=agy 共享后台服务：交互界面（agy --server）挂在它上面；agyswap 换号后由 agy-server-follow 重启它，开着的界面自动重连并改用新号
+Wants=agy-server-follow.service
+# 换号一次就要重启一次，不能按次数限流；一直起不来时靠下面的 RestartSteps 把重试间隔拉长
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=TERM=xterm-256color
+# agy 只有在「像 SSH 会话」的环境里（有 SSH_CONNECTION 之类的变量）才读新版登录文件
+# antigravity-oauth-token-unified；systemd 起的服务没有这些变量，新版登录的号会被 agy 当成「没登录」。
+# 终端里的 agy 都是经 SSH 进来的，这里补上同样的环境，两边才看到同一份登录。
+Environment="SSH_CONNECTION=127.0.0.1 0 127.0.0.1 22"
+# 启动前记下这次启动时的账号（跟班靠它判断「换没换号」）。记不上不拦着启动；
+# 只有碰上「有一次换号没做完」并且等到点还没完，才让这次启动失败，过一会儿由 Restart= 再试
+ExecStartPre=/usr/bin/python3 %h/agyswap/serverfollow.py record
+# 用登录壳启动：界面里执行的命令用的是这个服务的环境变量，要和平时终端里的一致
+ExecStart=/bin/bash -lc 'exec %h/.local/bin/agy --log-file=%h/.gemini/antigravity-cli/daemon/cli-server.log server run'
+# 等它能接界面了，start / try-restart 才算完成
+ExecStartPost=/usr/bin/python3 %h/agyswap/serverfollow.py wait-ready
+ExecStop=-%h/.local/bin/agy server stop
+Restart=on-failure
+RestartSec=3
+RestartSteps=6
+RestartMaxDelaySec=300
+TimeoutStartSec=120
+TimeoutStopSec=30
