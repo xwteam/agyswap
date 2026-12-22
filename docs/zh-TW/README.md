@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux">
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
-  <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-blue?style=flat-square" alt="依賴：僅標準函式庫">
+  <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B3%B4-%E5%83%85%E6%A8%99%E6%BA%96%E5%87%BD%E5%BC%8F%E5%BA%AB-blue?style=flat-square" alt="依賴：僅標準函式庫">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="授權條款">
   <img src="https://img.shields.io/badge/version-v0.5.1-success?style=flat-square" alt="版本">
 </p>

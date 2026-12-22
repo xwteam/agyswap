@@ -292,5 +292,5 @@ The default data directory is `~/.local/share/agyswap/` (directory permissions `
 
 - See [USAGE.md](USAGE.md) for day-to-day usage
 - See [REFERENCE.md](REFERENCE.md) for the exact behavior of each command
-- See [README.md](../../README.md) for a project overview
+- See [README.md](README.md) for a project overview
 - Open an issue: [GitHub Issues](https://github.com/xwteam/agyswap/issues)

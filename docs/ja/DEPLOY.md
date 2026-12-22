@@ -292,5 +292,5 @@ rm ~/.local/bin/agyswap
 
 - 日常的な使い方については [USAGE.md](USAGE.md) を参照してください
 - 各コマンドの正確な動作については [REFERENCE.md](REFERENCE.md) を参照してください
-- プロジェクトの概要については [README.md](../../README.md) を参照してください
+- プロジェクトの概要については [README.md](README.md) を参照してください
 - Issue の報告：[GitHub Issues](https://github.com/xwteam/agyswap/issues)

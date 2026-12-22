@@ -292,5 +292,5 @@ rm ~/.local/bin/agyswap
 
 - 일상적인 사용법은 [USAGE.md](USAGE.md)를 참고하십시오
 - 각 명령어의 정확한 동작은 [REFERENCE.md](REFERENCE.md)를 참고하십시오
-- 프로젝트 개요는 [README.md](../../README.md)를 참고하십시오
+- 프로젝트 개요는 [README.md](README.md)를 참고하십시오
 - Issue 등록: [GitHub Issues](https://github.com/xwteam/agyswap/issues)

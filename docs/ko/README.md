@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux">
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
-  <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-blue?style=flat-square" alt="의존성: 표준 라이브러리만 사용">
+  <img src="https://img.shields.io/badge/%EC%9D%98%EC%A1%B4%EC%84%B1-%ED%91%9C%EC%A4%80_%EB%9D%BC%EC%9D%B4%EB%B8%8C%EB%9F%AC%EB%A6%AC%EB%A7%8C-blue?style=flat-square" alt="의존성: 표준 라이브러리만 사용">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
   <img src="https://img.shields.io/badge/version-v0.5.1-success?style=flat-square" alt="Version">
 </p>
@@ -304,8 +304,8 @@ python3 -m pip install pytest
 python3 -m pytest -q tests   # 임시 디렉터리에서 가짜 agy로 실행하며 실제 로그인을 건드리지 않음
 ```
 
-- **`tests/fake_agy.py`**는 테스트용 가짜 `agy`이며, `agyswap`이 호출하는 몇 가지 하위 명령어만 흉내 냅니다. 이 가운데 구버전 로그인과 신버전 로그인 파일이 공존할 때의 우선순위 및 일부 오류 출력의 정확한 문구는 가정에 기반한 것이며, 실제 `agy`에서 일일이 검증하지 않았습니다.
-- **`tools/mutate.py`**는 변이 테스트 실행 도구로, 목록에 따라 대상 파일의 각 부분을 일부러 망가뜨려 테스트가 이를 잡아내는지 검증합니다. 각 변이는 독립된 임시 사본에서 실행되며 완료 후 삭제됩니다. 목록 형식은 `tools/mutations_example.py`를 참고하고, `tools/mutations.py`가 agyswap 자체의 목록입니다.
+- **`tests/fake_agy.py`는** 테스트용 가짜 `agy`이며, `agyswap`이 호출하는 몇 가지 하위 명령어만 흉내 냅니다. 이 가운데 구버전 로그인과 신버전 로그인 파일이 공존할 때의 우선순위 및 일부 오류 출력의 정확한 문구는 가정에 기반한 것이며, 실제 `agy`에서 일일이 검증하지 않았습니다.
+- **`tools/mutate.py`는** 변이 테스트 실행 도구로, 목록에 따라 대상 파일의 각 부분을 일부러 망가뜨려 테스트가 이를 잡아내는지 검증합니다. 각 변이는 독립된 임시 사본에서 실행되며 완료 후 삭제됩니다. 목록 형식은 `tools/mutations_example.py`를 참고하고, `tools/mutations.py`가 agyswap 자체의 목록입니다.
 - **설계 사양**은 [`docs/PLAN-0.5.md`](../PLAN-0.5.md)에 있으며 전환 저널의 형식, 롤백 판정표 및 고유한 한계를 다룹니다. 코드를 수정하기 전에 먼저 `agyswap.py` 파일 머리말에 적힌 여섯 가지 규칙을 읽으십시오.
 
 ---
@@ -317,8 +317,8 @@ python3 -m pytest -q tests   # 임시 디렉터리에서 가짜 agy로 실행하
 | [사용 설명서](USAGE.md) | 평소 사용법 |
 | [동작 레퍼런스](REFERENCE.md) | 각 명령어와 각 상황에서 정확히 무엇을 하고 무엇을 하지 않는지 |
 | [설치 및 배포](DEPLOY.md) | 설치 방법 및 백그라운드 서비스의 설치·시작·중지 방법 |
-| [설계 사양](../PLAN-0.5.md) | 내부 설계: 전환 저널 형식, 롤백 판정표 |
-| [변경 이력](../../CHANGELOG.md) | 버전 이력 |
+| [설계 사양](../PLAN-0.5.md) | 내부 설계: 전환 저널 형식, 롤백 판정표 (중국어 간체만 제공) |
+| [변경 이력](../../CHANGELOG.md) | 버전 이력 (중국어 간체만 제공) |
 
 ---
 

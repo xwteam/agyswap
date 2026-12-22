@@ -51,7 +51,7 @@ agyswap save
 agy 现在登录的是 you@example.com；要换过去运行 `agyswap use 2`。
 ```
 
-> 訳：
+> 訳：  
 > second@example.com を追加しました  
 > プール内での番号は #2 です。  
 > agy は現在 you@example.com でログインしています。切り替えるには `agyswap use 2` を実行してください。
@@ -201,7 +201,7 @@ TZ=Asia/Shanghai journalctl --user -u agyswap-auto -n 30    # タイムスタン
 [12-22 15:01:12 北京时间] you@example.com 剩 3% → 已切换到 #2 second@example.com（它实际剩 95%）
 ```
 
-> 訳：
+> 訳：  
 > [12-22 11:11:38 北京時間] you@example.com 残り 62%、十分  
 > [12-22 14:26:05 北京時間] you@example.com 残り 4%、他のアカウントにもこれ以上残っていないため回復待ち  
 > [12-22 15:01:12 北京時間] you@example.com 残り 3% → #2 second@example.com に切り替えました（実際の残量 95%）
@@ -328,5 +328,5 @@ agyswap status
 
 - インストールとデプロイについては [DEPLOY.md](DEPLOY.md) を参照してください
 - 各コマンドの正確な動作については [REFERENCE.md](REFERENCE.md) を参照してください
-- プロジェクトの概要については [README.md](../../README.md) を参照してください
+- プロジェクトの概要については [README.md](README.md) を参照してください
 - Issue の報告：[GitHub Issues](https://github.com/xwteam/agyswap/issues)

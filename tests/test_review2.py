@@ -2048,7 +2048,7 @@ class Issue08CorruptJournalTest(Review2Base):
         self.assertEqual(self.pool_bytes(), pool_raw)
         self.assertEqual(self.agy_calls(), [])
 
-    # （当初标过 expectedFailure显式 null 被 load_journal 当成缺键，反而触发了撤回：代码改对之后去掉了，现在是回归测试。）
+    # （当初标过 expectedFailure：显式 null 被 load_journal 当成缺键，反而触发了撤回。代码改对之后去掉了，现在是回归测试。）
     def test_08d_explicit_null_step_is_not_the_same_as_missing_step(self):
         self.make_journal_b_to_a(step=None)
         live, pool_raw, j_raw = self.live_files(), self.pool_bytes(), self.journal_bytes()
@@ -2996,7 +2996,7 @@ class Issue14AutoTargetRejectionTest(Review2Base):
                 self.assertEqual(self.home_calls(), home)
                 self.assertEqual(self.iso_calls(), isolated)
 
-    # （当初标过 expectedFailure认证失败被错误地计入非认证的连续拒绝计数：代码改对之后去掉了，现在是回归测试。）
+    # （当初标过 expectedFailure：认证失败被错误地计入非认证的连续拒绝计数。代码改对之后去掉了，现在是回归测试。）
     def test_14i_auth_rejection_does_not_create_live_cooldown_counter(self):
         self.seed()
         self.set_behavior({"refresh_on_usage": False})

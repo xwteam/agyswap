@@ -51,7 +51,7 @@ Adding an account runs in an isolated temp directory; neither signing in nor ver
 agy 现在登录的是 you@example.com；要换过去运行 `agyswap use 2`。
 ```
 
-> Translation:
+> Translation:  
 > added second@example.com  
 > It is #2 in the pool.  
 > agy is currently signed in as you@example.com; run `agyswap use 2` to switch to it.
@@ -201,7 +201,7 @@ The outcome of each cycle is a single line, for example:
 [12-22 15:01:12 北京时间] you@example.com 剩 3% → 已切换到 #2 second@example.com（它实际剩 95%）
 ```
 
-> Translation:
+> Translation:  
 > [12-22 11:11:38 Beijing time] you@example.com has 62% remaining, enough  
 > [12-22 14:26:05 Beijing time] you@example.com has 4% remaining, no other account has more, waiting for recovery  
 > [12-22 15:01:12 Beijing time] you@example.com has 3% remaining → switched to #2 second@example.com (actual remaining: 95%)
@@ -328,5 +328,5 @@ Check the reason it reports in the log first. Common ones: the current account's
 
 - See [DEPLOY.md](DEPLOY.md) for installation and deployment
 - See [REFERENCE.md](REFERENCE.md) for the exact behavior of each command
-- See [README.md](../../README.md) for a project overview
+- See [README.md](README.md) for a project overview
 - Open an issue: [GitHub Issues](https://github.com/xwteam/agyswap/issues)

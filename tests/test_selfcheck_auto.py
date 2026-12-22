@@ -1,7 +1,7 @@
 """两轮自查修正（docs/PLAN-0.5.md 第八节、第九节）里和「自动切换 / agy 的输出 / status / 环境检查 / 真 agy 原文 / 候选冷却 / classify_error」有关的回归测试。
 
 对应的规矩：PLAN-0.5 第三节（pause、status）、第四节（含连着被拒候选冷却）、第五节（认证错误、login_status、agy 的输出、JSON 读写、环境）、
-第六节末尾「在真 agy 上核实过的」那几句原文。断言照规矩写，不照代码现状写；代码和规矩对不上的用例标了 expectedFailure。
+第六节末尾「在真 agy 上核实过的」那几句原文。断言照规矩写，不照代码现状写；代码和规矩对不上的用例当初标过 expectedFailure，代码改对之后都去掉了。
 
 约定和别的测试文件一样：每个用例一个临时 HOME，用 tests/fake_agy.py 代替真 agy。
 - 「agy 吐出非 UTF-8 字节」的做法：给假 agy 外包一层小脚本（ScBase.raw_agy），把假 agy 输出里的记号 @@RAW@@ 换成原始字节
@@ -1821,7 +1821,7 @@ class LiveRejectCooldownTest(ScBase):
         self.assertEqual(self.iso_calls(), [])
         self.assertNotIn("先不试它", msg)
 
-    # （当初标过 expectedFailure代码现状：do_switch 的 _VerifyFailed 分支没判断 vf.broken，认证错误被拒时也会把 live_rejects 加一：代码改对之后去掉了，现在是回归测试。）
+    # （当初标过 expectedFailure：当时 do_switch 的 _VerifyFailed 分支没判断 vf.broken，认证错误被拒时也会把 live_rejects 加一。代码改对之后去掉了，现在是回归测试。）
     def test_auth_rejection_does_not_record_live_rejects(self):
         """PLAN 四：只有「不是认证错误」的现场被拒才记 live_rejects；认证错误的被拒只走 broken，不累加 live_rejects，
         也不会在连着两次认证失败后把号锁进「连着 2 次换过去都没验证过」的冷却里。"""

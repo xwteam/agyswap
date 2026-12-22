@@ -12,7 +12,7 @@
   h) 行为参考里和这一批有关的几句话。
 
 约定和别的测试文件一样：每个用例一个临时 HOME，agy 用 tests/fake_agy.py 代替；断言照规矩写，不照代码现状写。
-对不上规矩的地方标了 expectedFailure，原因写在用例的说明里。
+对不上规矩的地方当初标过 expectedFailure（原因写在用例的说明里），代码改对之后都去掉了。
 """
 from __future__ import annotations
 
@@ -513,7 +513,7 @@ class RmConfirmTest(CliBase):
 
 class NoStdinAtAllTest(CliBase):
     """标准输入根本没开（`agyswap rm 1 <&-`、`agyswap add <&-`）。每个命令两条：一条看「什么都没动」（现在就成立），
-    一条看「报的是一句明白话」（现在不成立，标了 expectedFailure）。
+    一条看「报的是一句明白话」（当初不成立、标过 expectedFailure，代码改对之后去掉了）。
 
     代码和规矩对不上的地方：这时 Python 里 sys.stdin 是 None，`rm` 和 `add` 在 `sys.stdin.isatty()` 上抛
     AttributeError，落到兜底的「意外错误（AttributeError：'NoneType' object has no attribute 'isatty'）。

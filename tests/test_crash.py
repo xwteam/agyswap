@@ -1657,7 +1657,7 @@ class HardCrashProgressTest(CrashTestBase):
         self.assertEqual(self.journal_bytes(), journal)
         self.assertEqual(self.agy_calls(), [])
 
-    # （当初标过 expectedFailurePLAN 一：显式 null 不等于没写 step，目前会误撤未碰过的 session。：代码改对之后去掉了，现在是回归测试。）
+    # （当初标过 expectedFailure：显式 null 不等于没写 step，当时会误撤未碰过的 session。代码改对之后去掉了，现在是回归测试。）
     def test_null_step_is_not_missing(self):
         self.assert_invalid_progress_untouched(step=None)
 
@@ -2465,7 +2465,7 @@ class HardCrashRollbackTest(CrashTestBase):
             journal_present=False,
         )
 
-    # （当初标过 expectedFailurePLAN 四：目前认证失败也被计入 live_rejects。：代码改对之后去掉了，现在是回归测试。）
+    # （当初标过 expectedFailure：当时认证失败也被计入 live_rejects。代码改对之后去掉了，现在是回归测试。）
     def test_auth_rejection_after_save_does_not_start_cooldown(self):
         """认证失败由 broken 处理，不算一次非认证拒绝（PLAN 四）。"""
         self.crash_use_target(U, func="os.replace", nth=2, match=self.pool_path, when="after")

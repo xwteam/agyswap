@@ -292,5 +292,5 @@ rm ~/.local/bin/agyswap
 
 - 查看 [USAGE.md](USAGE.md) 了解日常用法
 - 查看 [REFERENCE.md](REFERENCE.md) 了解每個指令的確切行為
-- 查看 [README.md](../../README.md) 了解專案概況
+- 查看 [README.md](README.md) 了解專案概況
 - 提交 Issue：[GitHub Issues](https://github.com/xwteam/agyswap/issues)

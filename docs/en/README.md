@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux">
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
-  <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-blue?style=flat-square" alt="Dependencies: standard library only">
+  <img src="https://img.shields.io/badge/deps-stdlib_only-blue?style=flat-square" alt="Dependencies: standard library only">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
   <img src="https://img.shields.io/badge/version-v0.5.1-success?style=flat-square" alt="Version">
 </p>
@@ -319,8 +319,8 @@ python3 -m pytest -q tests   # Runs with the fake agy in temporary directories w
 | [Usage Guide](USAGE.md) | Day-to-day usage |
 | [Behavior Reference](REFERENCE.md) | Exactly what it does and does not do for each command and in each situation |
 | [Installation and Deployment](DEPLOY.md) | How to install, and how to install, start, and stop the background services |
-| [Design Specification](../PLAN-0.5.md) | Internal design: the switch journal format and rollback decision table |
-| [Changelog](../../CHANGELOG.md) | Version history |
+| [Design Specification](../PLAN-0.5.md) | Internal design: the switch journal format and rollback decision table (Simplified Chinese only) |
+| [Changelog](../../CHANGELOG.md) | Version history (Simplified Chinese only) |
 
 ---
 

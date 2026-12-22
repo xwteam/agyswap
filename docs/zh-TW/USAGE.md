@@ -51,7 +51,7 @@ agyswap save
 agy 现在登录的是 you@example.com；要换过去运行 `agyswap use 2`。
 ```
 
-> 說明：
+> 說明：  
 > 已加入 second@example.com  
 > 它在池裡是 #2。  
 > agy 目前登入的是 you@example.com；要換過去執行 `agyswap use 2`。
@@ -90,7 +90,7 @@ agyswap add --from /path/to/other-home    # 寫那個 HOME 目錄本身，不是
 - `*`：`agy` 目前正在用的這一份登入。
 - 百分比是**剩餘**額度；後面的「…后满」（…後滿）是離完全恢復還有多久。
 - `≈100%`：這份額度是在恢復時間之前查的，現在已經過了恢復時間。這是推算，還沒重查；重查成功後顯示的才是實際查到的數字（目前帳號用 `agyswap`，別的帳號用 `agyswap list -r`）。
-- 信箱後面的「（登录失效）」（（登入失效））：上次檢查判定這個帳號登入失效，自動切換不會選它；重查還是這樣，就用 `agyswap add` 重新登入它。「（记录有问题）」（（記錄有問題））：池裡這條記錄認不出或混著別的登入，同樣重新 `add`。
+- 信箱後面的「（登录失效）」（登入失效）：上次檢查判定這個帳號登入失效，自動切換不會選它；重查還是這樣，就用 `agyswap add` 重新登入它。「（记录有问题）」（記錄有問題）：池裡這條記錄認不出或混著別的登入，同樣重新 `add`。
 
 > [!IMPORTANT]
 > **普通 `list` 不是唯讀指令。** 它會查目前帳號的額度，可能讓 `agy` 重新整理登入檔案、更新帳號池，或處理沒做完的切換。只想看、什麼都不動，用 `agyswap list --cached`。
@@ -201,7 +201,7 @@ TZ=Asia/Shanghai journalctl --user -u agyswap-auto -n 30    # 時間戳記也按
 [12-22 15:01:12 北京时间] you@example.com 剩 3% → 已切换到 #2 second@example.com（它实际剩 95%）
 ```
 
-> 說明：
+> 說明：  
 > [12-22 11:11:38 北京時間] you@example.com 剩 62%，夠用  
 > [12-22 14:26:05 北京時間] you@example.com 剩 4%，別的帳號也沒有更多的，等恢復  
 > [12-22 15:01:12 北京時間] you@example.com 剩 3% → 已切換到 #2 second@example.com（它實際剩 95%）
@@ -328,5 +328,5 @@ agyswap status
 
 - 查看 [DEPLOY.md](DEPLOY.md) 了解安裝與部署
 - 查看 [REFERENCE.md](REFERENCE.md) 了解每個指令的確切行為
-- 查看 [README.md](../../README.md) 了解專案概況
+- 查看 [README.md](README.md) 了解專案概況
 - 提交 Issue：[GitHub Issues](https://github.com/xwteam/agyswap/issues)

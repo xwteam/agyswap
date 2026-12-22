@@ -139,7 +139,7 @@ class ServerTurnsTest(TwBase):
 
     def test_real_shape_with_colors_and_crlf_is_understood(self):
         text = ("\x1b[1mStatus:\x1b[0m running\r\nPID: 2306395\r\nAddress: http://127.0.0.1:41725\r\n"
-                "Mode: local\r\nVersion: 1.6.1\r\nAuth: ok\r\nActive turns:   2\r\n  - Remember Secret Passphrase\r\n")
+                "Mode: local\r\nVersion: 1.6.1\r\nAuth: ok\r\nActive turns:   2\r\n  - Example conversation title\r\n")
         self.assertEqual(self.ask(None, server_status_stdout=text, server_status_exit_code=0), 2)
 
     def test_timeout_is_none_and_leaves_no_process(self):

@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux">
   <img src="https://img.shields.io/badge/systemd-user_service-4E9A06?style=flat-square" alt="systemd">
-  <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-blue?style=flat-square" alt="依存関係：標準ライブラリのみ">
+  <img src="https://img.shields.io/badge/%E4%BE%9D%E5%AD%98-%E6%A8%99%E6%BA%96%E3%83%A9%E3%82%A4%E3%83%96%E3%83%A9%E3%83%AA%E3%81%AE%E3%81%BF-blue?style=flat-square" alt="依存関係：標準ライブラリのみ">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
   <img src="https://img.shields.io/badge/version-v0.5.1-success?style=flat-square" alt="Version">
 </p>
@@ -317,8 +317,8 @@ python3 -m pytest -q tests   # 一時ディレクトリ内で擬似 agy を使�
 | [使用マニュアル](USAGE.md) | 日常的な使い方 |
 | [動作リファレンス](REFERENCE.md) | 各コマンド・各状況において正確に何を行い、何を行わないか |
 | [インストールとデプロイ](DEPLOY.md) | インストール方法、バックグラウンドサービスの導入・起動・停止方法 |
-| [設計仕様](../PLAN-0.5.md) | 内部設計：切り替えジャーナルの形式、ロールバックの判定表 |
-| [更新履歴](../../CHANGELOG.md) | バージョン履歴 |
+| [設計仕様](../PLAN-0.5.md) | 内部設計：切り替えジャーナルの形式、ロールバックの判定表（簡体字中国語のみ） |
+| [更新履歴](../../CHANGELOG.md) | バージョン履歴（簡体字中国語のみ） |
 
 ---
 
